@@ -33,6 +33,16 @@ const RING_SECS: f64 = 1.0;
 const POLL: Duration = Duration::from_millis(5);
 /// Speech level decays this fast per output block, so the UI meter falls back.
 const LEVEL_DECAY: f32 = 0.85;
+/// The block the transmit resampler converts in, at its input rate: what it
+/// has less of than this stays in it. See [`MonoResampler`].
+const RESAMPLER_BLOCK: usize = 1024;
+/// Silence that follows the End-of-Over frame, in seconds. The transmitter is
+/// unkeyed once the audio has been handed over, give or take what the sound
+/// card and its driver still hold, so what the key may cut off has to be
+/// silence rather than the frame.
+const TX_TAIL_SECS: f64 = 0.1;
+/// Below this a sample at the end of an over counts as silence.
+const TX_SILENCE: f32 = 1e-4;
 
 enum Ctl {
     SetTx(bool),
@@ -142,6 +152,7 @@ impl RadeWorker {
             rx_up: MonoResampler::new(SPEECH_RATE, audio_rate),
             tx_down: MonoResampler::new(audio_rate, SPEECH_RATE),
             tx_up: MonoResampler::new(MODEM_RATE, audio_rate),
+            audio_rate,
             buf8: Vec::new(),
             buf16: Vec::new(),
             features: Vec::new(),
@@ -318,6 +329,7 @@ struct Inner {
     rx_up: Option<MonoResampler>,   // 16 kHz -> audio rate
     tx_down: Option<MonoResampler>, // audio rate -> 16 kHz
     tx_up: Option<MonoResampler>,   // 8 kHz -> audio rate
+    audio_rate: f64,
 
     buf8: Vec<f32>,        // modem-rate receive audio awaiting `nin`
     buf16: Vec<f32>,       // 16 kHz mic audio awaiting a vocoder frame
@@ -401,6 +413,7 @@ impl Inner {
                 warn!(?e, "rade_tx_eoo failed");
             }
             self.emit_tx_iq();
+            self.finish_tx_audio();
             self.buf16.clear();
             self.tx_features.clear();
             while self.tx_in.pop().is_ok() {}
@@ -556,6 +569,29 @@ impl Inner {
         }
     }
 
+    /// Get the whole of the over out, followed by [`TX_TAIL_SECS`] of silence.
+    ///
+    /// Silence is also what pushes the end of the over out of the resampler,
+    /// which converts whole blocks only. Without it up to 128 ms stayed behind:
+    /// the end of the End-of-Over frame, with the callsign in it, which then
+    /// went out ahead of the next over instead.
+    fn finish_tx_audio(&mut self) {
+        let tail = (self.audio_rate * TX_TAIL_SECS) as usize;
+        // The tail, and a block more for the one that may stay behind.
+        self.scratch.clear();
+        self.scratch.resize((MODEM_RATE * TX_TAIL_SECS) as usize + RESAMPLER_BLOCK, 0.0);
+        self.resample_tx_audio();
+        // How much of that silence comes out depends on where the blocks fall,
+        // so cut it back to the tail.
+        let signal = self.audio.iter().rposition(|s| s.abs() >= TX_SILENCE).map_or(0, |i| i + 1);
+        self.audio.truncate(signal + tail);
+        self.queue_tx_audio();
+        // Fresh ones, so that the next over begins with neither the leftover
+        // silence nor the last of this over's microphone audio.
+        self.tx_up = MonoResampler::new(MODEM_RATE, self.audio_rate);
+        self.tx_down = MonoResampler::new(self.audio_rate, SPEECH_RATE);
+    }
+
     /// Take the real part of the modulated IQ, scale it to full-scale audio and
     /// resample it up for the transmit chain.
     fn emit_tx_iq(&mut self) {
@@ -564,11 +600,22 @@ impl Inner {
         }
         self.scratch.clear();
         self.scratch.extend(self.iq.iter().map(|z| z.re * TX_REAL_SCALE));
+        self.resample_tx_audio();
+        self.queue_tx_audio();
+    }
+
+    /// Resample the modem-rate audio in `self.scratch` into `self.audio`, at
+    /// the rate of the transmit chain.
+    fn resample_tx_audio(&mut self) {
         self.audio.clear();
         match self.tx_up.as_mut() {
             Some(r) => r.push(&self.scratch, &mut self.audio),
             None => self.audio.extend_from_slice(&self.scratch),
         }
+    }
+
+    /// Hand `self.audio` to the transmit chain.
+    fn queue_tx_audio(&mut self) {
         for &s in &self.audio {
             if self.tx_out.push(s.clamp(-1.0, 1.0)).is_err() {
                 let n = self.shared.dropped.fetch_add(1, Ordering::Relaxed) + 1;
