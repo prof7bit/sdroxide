@@ -134,6 +134,9 @@ fn curtain_layout_h(usable: f32, shown: f32, row_h: f32) -> f32 {
 /// How long the operating panel takes to rise over the panadapter on entering
 /// a digital mode, seconds.
 const CURTAIN_RISE_S: f64 = 0.3;
+/// How far up the curtain goes when a digital mode is chosen, as the panel's
+/// share of the height. A double-click on the handle still takes it all the way.
+const CURTAIN_ENTRY_FRACTION: f32 = 2.0 / 3.0;
 
 /// A panadapter shorter than this is not drawn: the curtain covers it. The
 /// strip's furniture (scale, readouts, labels) is laid out for more than a
@@ -799,9 +802,10 @@ impl eframe::App for SdroxideApp {
             let min_frac = curtain_min_fraction(usable, ui.spacing().interact_size.y);
             let now_t = ui.input(|i| i.time);
             // Entering a digital mode (or another one): the curtain rises over
-            // the panadapter, all the way up.
+            // the panadapter, two thirds of the way, so that some waterfall
+            // stays in view.
             if split && mode_changed {
-                self.view.digi_panel_fraction = 1.0;
+                self.view.digi_panel_fraction = CURTAIN_ENTRY_FRACTION;
                 self.curtain_rise_at = Some(now_t);
             }
             let mut frac = self.view.digi_panel_fraction.clamp(min_frac, 1.0);

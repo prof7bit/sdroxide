@@ -4218,9 +4218,10 @@ clicked in passing without one opening over the next.
 
 The panadapter locks to the digital sub-band
 (the audio range just above the dial), and the mode's operating panel rises over
-it like a curtain, covering the spectrum and the waterfall. The `— — —` handle
-on its top edge slides it down to show the waterfall above it, and the panel
-fits itself into what is left, so its transmit buttons (Call CQ, Stop TX) stay
+it like a curtain, two thirds of the way up, so that some waterfall stays in
+view. The `— — —` handle on its top edge slides it down to show more of the
+waterfall, or up over it, and the panel fits itself into what is left, so its
+transmit buttons (Call CQ, Stop TX) stay
 in view. Only once it is pulled below the height the panel needs does its
 bottom slide past the window's edge. Its header row always stays in view to pull it up
 again, and a double-click on the handle sends it all the way up or back to
@@ -13703,8 +13704,8 @@ spoken announcements below them under `[speech]`:
 
   **A digital mode's operating panel is never squeezed.** It is laid out for
   the whole height under the top bar and drawn as a curtain over the
-  panadapter: all the way up when the mode is chosen, slid down with the
-  `— — —` handle on its top edge to show the waterfall, its lower part hidden
+  panadapter: two thirds of the way up when the mode is chosen, slid down with
+  the `— — —` handle on its top edge to show more waterfall, its lower part hidden
   below the window's edge rather than pressed into what is left. Its header
   stays in view however far it is slid down. CW's panel, which shares the
   window with the waterfall the old way, keeps a floor under its own height and
