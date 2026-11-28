@@ -8,6 +8,9 @@
 > - **Station list** on the RADE panel: TX/RX, SNR, distance, sideband, software, message
 > - **FreeDV Reporter:** additionally uses the RADE V2 test server; V1/V2 markers on the panadapter
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of overs
+> - **RADE receive:** a narrower filter for each version; click the middle of a signal to tune to it
+> - **Panadapter:** a sharper zoomed waterfall with steady brightness while zooming; more spot labels side by side
+> - **Operating:** in RTTY a click moves the cursor, CW has its own click rounding, CW skimmer boxes show the speed, and the digital-mode panel opens two thirds of the way
 > - **Not compatible** with official remote clients and servers: use this build on both ends
 >
 > Download: [Releases](https://github.com/prof7bit/sdroxide/releases) for Linux (x86_64 and ARM64, glibc 2.35 or newer), Windows and macOS. Only Linux x86_64 is tested; all other builds are **untested**.
