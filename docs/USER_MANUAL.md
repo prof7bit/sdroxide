@@ -8041,7 +8041,10 @@ part you are tuned into.
   only the stronger signals of that mode on the waterfall.
 - Each decoded signal appears as a box next to its trace on the waterfall,
   showing the callsign (once resolved, for CW) and a rolling tail of decoded
-  text. Boxes fade out a few seconds after a signal stops.
+  text. A CW box also shows the sending speed, as in `22wpm`. Take it as a guide:
+  the NEURAL decoder works it out from how fast the text arrived, so a station
+  that pauses reads slower than it is sending. Boxes fade out a few seconds after
+  a signal stops.
 - **Click a skimmer box** to tune to that signal and switch to its mode — CW for
   a CW spot (which lands it on the CW panel's cursor, [2.14](#214-cw-decoding-and-keyboard-sending)),
   PSK or RTTY for a digimode spot (which also opens the messaging panel,

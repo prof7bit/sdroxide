@@ -709,6 +709,9 @@ const SPOT_BOX_H: f32 = 19.0;
 /// Font size for the box's callsign / message text.
 const SPOT_CALL_PT: f32 = 13.0;
 const SPOT_MSG_PT: f32 = 12.5;
+const SPOT_WPM_PT: f32 = 10.5;
+/// Space between the parts at the head of a box: call, speed, message.
+const SPOT_PART_GAP: f32 = 6.0;
 /// Horizontal padding inside a box.
 const SPOT_PAD: f32 = 5.0;
 /// Vertical gap between staggered lanes.
@@ -742,8 +745,16 @@ fn spot_color(spot: &SkimmerSpot, hovered: bool) -> Color32 {
     }
 }
 
+/// The sending speed a CW skimmer box shows after the call. Nothing for the
+/// other skimmers, for FT8's call-only boxes, or before a speed is known.
+fn spot_speed_label(spot: &SkimmerSpot, callsign_only: bool) -> Option<String> {
+    (!callsign_only && spot.kind == SkimmerKind::Cw && spot.wpm > 0)
+        .then(|| format!("{}wpm", spot.wpm))
+}
+
 /// The on-screen width a box needs to hold its content, capped at
-/// [`SPOT_BOX_W`]. In `callsign_only` mode (FT8) that is just the callsign;
+/// [`SPOT_BOX_W`] — plus the width of the speed, which is not to be paid for
+/// out of the message. In `callsign_only` mode (FT8) that is just the callsign;
 /// otherwise (CW) the callsign plus the current message tail, so the box hugs
 /// its text and the tail only starts scrolling once the box is genuinely full.
 fn spot_content_width(p: &egui::Painter, spot: &SkimmerSpot, callsign_only: bool) -> f32 {
@@ -755,9 +766,16 @@ fn spot_content_width(p: &egui::Painter, spot: &SkimmerSpot, callsign_only: bool
             .size()
             .x;
     }
+    let mut speed_w = 0.0;
+    if let Some(speed) = spot_speed_label(spot, callsign_only) {
+        speed_w =
+            p.layout_no_wrap(speed, FontId::monospace(SPOT_WPM_PT * fs), Color32::WHITE).size().x
+                + SPOT_PART_GAP;
+        w += speed_w;
+    }
     if !callsign_only {
         if spot.callsign.is_some() {
-            w += 6.0;
+            w += SPOT_PART_GAP;
         }
         let text = if spot.text.is_empty() { "…" } else { spot.text.as_str() };
         w += p
@@ -765,7 +783,7 @@ fn spot_content_width(p: &egui::Painter, spot: &SkimmerSpot, callsign_only: bool
             .size()
             .x;
     }
-    w.clamp(30.0, SPOT_BOX_W * fs)
+    w.clamp(30.0, SPOT_BOX_W * fs + speed_w)
 }
 
 /// Lay skimmer spots out into staggered lanes over the waterfall. Each box sits
@@ -884,7 +902,13 @@ fn draw_spot_box(
         let cc = fade(crate::theme::scope().good, alpha);
         let g = p.layout_no_wrap(call.clone(), FontId::monospace(SPOT_CALL_PT * fs), cc);
         p.galley(pos2(x, cy - g.size().y * 0.5), g.clone(), cc);
-        x += g.size().x + 6.0;
+        x += g.size().x + SPOT_PART_GAP;
+    }
+    if let Some(speed) = spot_speed_label(spot, callsign_only) {
+        let col = fade(crate::theme::scope_gray(150), alpha);
+        let g = p.layout_no_wrap(speed, FontId::monospace(SPOT_WPM_PT * fs), col);
+        p.galley(pos2(x, cy - g.size().y * 0.5), g.clone(), col);
+        x += g.size().x + SPOT_PART_GAP;
     }
 
     // Message area: whatever width is left of the box. The message is anchored
@@ -4972,6 +4996,29 @@ mod tests {
             label_box(&p, pos2(50.0, 120.0), "S/N 4.2 dB", Color32::WHITE, bounds);
         }
         ctx.end_pass().drop_without_applying_deltas();
+    }
+}
+
+#[cfg(test)]
+mod spot_speed_tests {
+    use super::*;
+
+    #[test]
+    fn only_cw_skimmer_boxes_show_a_speed() {
+        let spot = |kind, wpm| SkimmerSpot {
+            id: 1,
+            kind,
+            freq_hz: 7_030_000.0,
+            callsign: None,
+            text: String::new(),
+            snr_db: 0,
+            wpm,
+            active: true,
+        };
+        assert_eq!(spot_speed_label(&spot(SkimmerKind::Cw, 22), false).as_deref(), Some("22wpm"));
+        assert_eq!(spot_speed_label(&spot(SkimmerKind::Cw, 0), false), None);
+        assert_eq!(spot_speed_label(&spot(SkimmerKind::Cw, 22), true), None);
+        assert_eq!(spot_speed_label(&spot(SkimmerKind::Psk, 22), false), None);
     }
 }
 
