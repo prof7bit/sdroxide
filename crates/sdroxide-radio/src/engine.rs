@@ -111,12 +111,19 @@ fn zoom_lane_fft(display_bins: usize) -> usize {
 /// Not one per column. A column is a *drawing* unit and there can be thousands
 /// of them on a wide panel; this is a *measurement* unit, and past a certain
 /// density another one buys nothing an eye can use while costing a doubling of
-/// the time each row of the waterfall smears over. A thousand of them across
-/// the window is finer than any signal sdroxide draws is worth resolving, and
-/// on the FT8 sub-band it lands on exactly the transform WSJT-X's own waterfall
-/// uses — 2.9 Hz bins over a third of a second — which is the picture operators
-/// are comparing sdroxide's against.
-const RESOLVED_PER_VIEW: f64 = 1024.0;
+/// the time each row of the waterfall smears over.
+///
+/// "The window" here is the one the client asks for, which is about twice the
+/// one on screen. At a thousand across it only some five hundred fell on the
+/// visible part, which reads as soft. Two thousand puts a thousand there, at
+/// the price of rows that cover twice the time: about two thirds of a second on
+/// the FT8 sub-band. The waterfall is for finding signals, not for reading
+/// their timing.
+const RESOLVED_PER_VIEW: f64 = 2048.0;
+
+/// The same for the TX monitor, which is kept short so that it shows up as soon
+/// as the transmitter is keyed (see [`tx_monitor_analyzer`]).
+const TX_MONITOR_RESOLVED_PER_VIEW: f64 = 1024.0;
 
 /// The analysis window, in samples, for a lane running at `rate_hz` whose
 /// visible window is `view_span_hz` wide, drawn on an `fft_size`-point
@@ -144,6 +151,11 @@ const RESOLVED_PER_VIEW: f64 = 1024.0;
 /// the lane comes back with the transform it was given: there is no padding to
 /// be had there and nothing to trade for it.
 fn analysis_window(fft_size: usize, rate_hz: f64, view_span_hz: f64) -> usize {
+    analysis_window_at(fft_size, rate_hz, view_span_hz, RESOLVED_PER_VIEW)
+}
+
+/// [`analysis_window`] with the number of elements to resolve named.
+fn analysis_window_at(fft_size: usize, rate_hz: f64, view_span_hz: f64, resolved: f64) -> usize {
     if !(rate_hz.is_finite() && view_span_hz.is_finite()) || view_span_hz <= 0.0 || rate_hz <= 0.0 {
         return fft_size;
     }
@@ -155,7 +167,7 @@ fn analysis_window(fft_size: usize, rate_hz: f64, view_span_hz: f64) -> usize {
     if view_span_hz >= rate_hz {
         return fft_size;
     }
-    let want = (rate_hz / view_span_hz * RESOLVED_PER_VIEW).ceil();
+    let want = (rate_hz / view_span_hz * resolved).ceil();
     if !want.is_finite() || want >= fft_size as f64 {
         return fft_size;
     }
@@ -195,8 +207,8 @@ const TRANSFORMS_PER_ROW: f64 = 4.0;
 /// Overlap is not free and it is not uniformly useful. It exists so a signal
 /// that lands across a window boundary is still seen whole in the next window,
 /// which matters enormously when transforms are scarce — a zoomed lane running
-/// at a few kilohertz fills a 4096-point window barely twice a second, and the
-/// eighth-hop it has always used is what puts rows on its waterfall at all.
+/// at a few kilohertz fills a 4096-point window barely twice a second, and a
+/// short hop is what puts rows on its waterfall at all.
 ///
 /// It is close to pure waste when transforms are abundant. An RX-888 at
 /// 8.1 MHz through a 4096-point window runs 3955 transforms a second at the
@@ -208,8 +220,8 @@ const TRANSFORMS_PER_ROW: f64 = 4.0;
 /// So the overlap follows the rate and the scroll speed rather than being a
 /// constant. The clamp keeps both ends honest: never coarser than one window
 /// per hop (which would skip samples outright, and a signal shorter than a
-/// window could then be missed entirely), and never finer than an eighth,
-/// which is what the zoom lane wants and what this returns for it unchanged.
+/// window could then be missed entirely), and never finer than
+/// [`MAX_HOP_DIV`], which is what a deep zoom wants.
 fn hop_div_for(rate_hz: f64, fft_size: usize, rows_per_sec: f64) -> usize {
     if !rate_hz.is_finite() || rate_hz <= 0.0 || rows_per_sec <= 0.0 {
         return 2;
@@ -267,7 +279,15 @@ fn tx_monitor_analyzer(
     rows_per_sec: f64,
     view_hz: f64,
 ) -> SpectrumAnalyzer {
-    build_analyzer(fft_size, TX_MONITOR_RATE, avg_tc, rows_per_sec, Some(view_hz))
+    let window =
+        analysis_window_at(fft_size, TX_MONITOR_RATE, view_hz, TX_MONITOR_RESOLVED_PER_VIEW);
+    SpectrumAnalyzer::with_window(
+        fft_size,
+        window,
+        TX_MONITOR_RATE,
+        avg_tc,
+        hop_div_for(TX_MONITOR_RATE, window, rows_per_sec),
+    )
 }
 
 /// Workers in the pool the block loop forks its lanes onto.
@@ -317,14 +337,14 @@ fn lane_pool() -> Option<rayon::ThreadPool> {
 
 /// The finest overlap any lane runs at, and the one the zoom lane reaches.
 ///
-/// An eighth rather than the usual half: the finer the zoom the longer one
+/// A sixteenth rather than the usual half: the finer the zoom the longer one
 /// transform takes to fill — resolving a hertz needs a second of signal, on any
 /// analyser ever built — and at the deep end a half-window hop would leave the
 /// waterfall crawling. It used to be a constant the zoom lane passed by hand;
 /// [`hop_div_for`] now arrives at the same number from the lane's rate, and
 /// this is the ceiling it stops at.
 /// See [`sdroxide_dsp::SpectrumAnalyzer::with_hop_div`].
-const MAX_HOP_DIV: usize = 8;
+const MAX_HOP_DIV: usize = 16;
 
 /// How long a received SSTV picture is held for the FSK ID that follows it, so
 /// the uploaded copy can say who sent it. The ID is sent a fraction of a second
@@ -2653,9 +2673,8 @@ impl ZoomLane {
     ) -> SpectrumAnalyzer {
         // The same rule the device-wide lane uses, and asked about the window
         // rather than the transform: the hop is a step through the *signal*.
-        // At the rates a zoom lane runs at it returns the eighth-hop this used
-        // to hard-code, and it stops asking for one on a shallow zoom that is
-        // still streaming megahertz.
+        // At the rates a zoom lane runs at it returns a short hop, and it stops
+        // asking for one on a shallow zoom that is still streaming megahertz.
         let hop_div = hop_div_for(rate_hz, window, rows_per_sec);
         let mut analyzer = SpectrumAnalyzer::with_window(fft, window, rate_hz, avg_tc, hop_div);
         // DC here is the middle of the operator's window, not the front end's
@@ -8180,9 +8199,7 @@ impl Engine {
     /// signal in every row, on a mode whose symbols are 160 ms long — which is
     /// why the two are chosen separately and the difference is padding.
     ///
-    /// On the ordinary FT8 setup the window comes out at a third of a second and
-    /// 2.9 Hz a bin, which is WSJT-X's own waterfall transform, arrived at from
-    /// [`RESOLVED_PER_VIEW`] rather than copied.
+    /// How long the window comes out is [`RESOLVED_PER_VIEW`]'s to say.
     fn channel_analyzer_shape(&self, ch_rate: f64) -> (usize, usize, usize) {
         // What this lane actually draws: the mode's sub-band where it has one,
         // else whatever the client is looking at, bounded by the channel.
@@ -22483,7 +22500,7 @@ mod analysis_window_tests {
     /// half seconds of band in every row of the waterfall, on a mode whose
     /// symbols are 160 ms long. Every transmission drew as one unbroken bar.
     #[test]
-    fn an_ft8_sub_band_is_a_third_of_a_second_not_five() {
+    fn an_ft8_sub_band_is_two_thirds_of_a_second_not_five() {
         // A 48 kHz front end zoomed to the 3.7 kHz sub-band: the ladder settles
         // on a 6 kHz lane, and a 2560-column panel asks for a 32768-point
         // transform.
@@ -22496,11 +22513,10 @@ mod analysis_window_tests {
             fft as f64 / rate
         );
         let s = secs(fft, rate, view);
-        assert!((0.2..0.4).contains(&s), "a row now covers {s:.3} s");
-        // Which is 2.9 Hz a bin — WSJT-X's own waterfall transform, arrived at
-        // from the resolution rule rather than copied from it.
+        assert!((0.5..0.8).contains(&s), "a row now covers {s:.3} s");
+        // Which is 1.5 Hz a bin.
         let bin = rate / analysis_window(fft, rate, view) as f64;
-        assert!((2.0..4.0).contains(&bin), "{bin:.2} Hz a bin");
+        assert!((1.0..2.0).contains(&bin), "{bin:.2} Hz a bin");
     }
 
     /// A deep zoom is a request for resolution and must still get it: the rule
@@ -23031,7 +23047,7 @@ mod hop_div_tests {
     fn a_lane_with_transforms_to_spare_only_just_keeps_its_overlap() {
         assert_eq!(hop_div_for(2_000_000.0, 32_768, 28.0), 2);
         // Scroll faster on the same lane and the overlap has to come back.
-        assert_eq!(hop_div_for(2_000_000.0, 32_768, 224.0), 8);
+        assert_eq!(hop_div_for(2_000_000.0, 32_768, 224.0), 15);
     }
 
     /// And the case it must not break: a zoomed lane at a few kilohertz fills a

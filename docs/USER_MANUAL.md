@@ -1479,9 +1479,10 @@ they line up:
   row of the waterfall was an average of the last few seconds, so an FT8
   transmission drew as one unbroken bar with no beginning and no end, and
   turning the FFT size up made it worse. The two are separate now: how much
-  signal a transform looks at is chosen from the window on screen — about a
-  third of a second on the FT8 sub-band, which is what WSJT-X's own waterfall
-  uses — and the size you pick decides how many points that answer is drawn on.
+  signal a transform looks at is chosen from the window on screen — about two
+  thirds of a second on the FT8 sub-band, chosen for a sharp picture rather
+  than for timing — and the size you pick decides how many points that answer is
+  drawn on.
   A deep zoom still gets every bit of the resolution it asks for; what it no
   longer gets is the smear that came with it.
 - **FLIP** — scroll the waterfall *upwards* (keyboard shortcut **V**). The
