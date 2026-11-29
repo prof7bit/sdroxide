@@ -2675,7 +2675,8 @@ impl ZoomLane {
 
     /// The lane's analyser. How much signal one transform looks at (`window`)
     /// is set by what is on screen and not by how many columns are drawing it,
-    /// which is the whole of issue #302.
+    /// which is the whole of issue #302. The rest of `fft` is zero padding, so
+    /// the trace still has a point per column.
     fn build_lane_analyzer(
         fft: usize,
         window: usize,
