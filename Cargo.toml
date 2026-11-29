@@ -357,6 +357,8 @@ assets = [
     # notice ships too — and unlike the ones above it constrains the package
     # rather than merely crediting a part of it.
     ["crates/sdroxide-deepcw/LICENSE", "usr/share/doc/sdroxide/LICENSE-deepcw.txt", "644"],
+    ["crates/sdroxide-voili/LICENSE", "usr/share/doc/sdroxide/LICENSE-voili.txt", "644"],
+    ["crates/sdroxide-voili/NOTICE", "usr/share/doc/sdroxide/NOTICE-voili.txt", "644"],
 ]
 
 # SoapySDR .deb: links libSoapySDR, so recommend the driver modules (apt

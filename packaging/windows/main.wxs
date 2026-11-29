@@ -74,6 +74,18 @@
                           Source="crates/sdroxide-deepcw/LICENSE"
                           Name="LICENSE-deepcw.txt" KeyPath="yes" />
                 </Component>
+                <!-- sdroxide.exe carries the Voice NR engine (sdroxide-voili),
+                     Apache-2.0, whose NOTICE must go with every copy. -->
+                <Component Id="VoiliLicenseFile" Guid="BDC18EBA-14EB-4207-8C8B-779BC3AC457D">
+                    <File Id="VoiliLicenseTxt"
+                          Source="crates/sdroxide-voili/LICENSE"
+                          Name="LICENSE-voili.txt" KeyPath="yes" />
+                </Component>
+                <Component Id="VoiliNoticeFile" Guid="D210E440-59A5-4211-B536-CCD8405C7C89">
+                    <File Id="VoiliNoticeTxt"
+                          Source="crates/sdroxide-voili/NOTICE"
+                          Name="NOTICE-voili.txt" KeyPath="yes" />
+                </Component>
                 <Directory Id="VoicesFolder" Name="voices">
                     <Component Id="VoiceModel" Guid="C1052875-84CF-4257-8F03-24280E266EAC">
                         <File Id="VoiceOnnx"
@@ -123,6 +135,8 @@
             <ComponentRef Id="VoiceLicenseFile" />
             <ComponentRef Id="CmudictLicenseFile" />
             <ComponentRef Id="DeepcwLicenseFile" />
+            <ComponentRef Id="VoiliLicenseFile" />
+            <ComponentRef Id="VoiliNoticeFile" />
             <ComponentRef Id="VoiceModel" />
             <ComponentRef Id="PathEnv" />
             <ComponentRef Id="StartMenuShortcut" />

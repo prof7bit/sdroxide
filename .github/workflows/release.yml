@@ -323,7 +323,7 @@ jobs:
           # CI: keep the two in step. (reproducible.yml rebuilds every release
           # with it, so a drift shows up as a release that does not verify.)
           if [[ "${{ matrix.variant }}" == "cat" ]]; then
-            cargo build --release --locked -p sdroxide --no-default-features --features embed-web,rtl433
+            cargo build --release --locked -p sdroxide --no-default-features --features embed-web,rtl433,voili
           else
             cargo build --release --locked -p sdroxide --features embed-web
           fi
@@ -367,6 +367,8 @@ jobs:
           # network clause, so the notice matters more here than for the two
           # above rather than less.
           cp crates/sdroxide-deepcw/LICENSE stage/sdroxide/LICENSE-deepcw.txt
+          cp crates/sdroxide-voili/LICENSE stage/sdroxide/LICENSE-voili.txt
+          cp crates/sdroxide-voili/NOTICE stage/sdroxide/NOTICE-voili.txt
           # The speech voice. Unlike the two above this is not embedded — it is
           # CC BY-NC-SA, which a GPL binary may not absorb, so it travels as a
           # data file the program reads at run time. sdroxide looks for a
@@ -588,6 +590,8 @@ jobs:
           cp crates/sdroxide-speech/assets/LICENSE-cmudict.txt stage/sdroxide/
           # AGPL notice for the DeepCW model embedded in the binary.
           cp crates/sdroxide-deepcw/LICENSE stage/sdroxide/LICENSE-deepcw.txt
+          cp crates/sdroxide-voili/LICENSE stage/sdroxide/LICENSE-voili.txt
+          cp crates/sdroxide-voili/NOTICE stage/sdroxide/NOTICE-voili.txt
           # The speech voice, in a "voices" directory beside the executable —
           # see the Linux step for why it is a data file rather than embedded.
           mkdir -p stage/sdroxide/voices
@@ -707,6 +711,8 @@ jobs:
           cp crates/sdroxide-speech/assets/LICENSE-cmudict.txt stage/sdroxide/
           # AGPL notice for the DeepCW model embedded in the binary.
           cp crates/sdroxide-deepcw/LICENSE stage/sdroxide/LICENSE-deepcw.txt
+          cp crates/sdroxide-voili/LICENSE stage/sdroxide/LICENSE-voili.txt
+          cp crates/sdroxide-voili/NOTICE stage/sdroxide/NOTICE-voili.txt
           # The speech voice, in a "voices" directory beside the executable —
           # see the Linux step for why it is a data file rather than embedded.
           mkdir -p stage/sdroxide/voices
@@ -808,6 +814,8 @@ jobs:
             cp crates/sdroxide-rx888/firmware/LICENSE.txt "$APP/Contents/Resources/LICENSE-rx888-firmware.txt"
             cp crates/sdroxide-speech/assets/LICENSE-cmudict.txt "$APP/Contents/Resources/"
             cp crates/sdroxide-deepcw/LICENSE "$APP/Contents/Resources/LICENSE-deepcw.txt"
+            cp crates/sdroxide-voili/LICENSE "$APP/Contents/Resources/LICENSE-voili.txt"
+            cp crates/sdroxide-voili/NOTICE "$APP/Contents/Resources/NOTICE-voili.txt"
             # The speech voice. In a bundle it goes under Resources, which is
             # where sdroxide looks once it finds itself in Contents/MacOS.
             # Also before codesign, for the same reason as the notices above.
@@ -822,6 +830,8 @@ jobs:
             cp crates/sdroxide-rx888/firmware/LICENSE.txt stage-dmg/LICENSE-rx888-firmware.txt
             cp assets/voices/LICENSE-voice.txt crates/sdroxide-speech/assets/LICENSE-cmudict.txt stage-dmg/
             cp crates/sdroxide-deepcw/LICENSE stage-dmg/LICENSE-deepcw.txt
+            cp crates/sdroxide-voili/LICENSE stage-dmg/LICENSE-voili.txt
+            cp crates/sdroxide-voili/NOTICE stage-dmg/NOTICE-voili.txt
             # The image is created at an explicit size and filled by hand
             # rather than handed to `hdiutil create -srcfolder`, whose own
             # sizing runs out of room mid-copy ("hdiutil: create failed - No
@@ -844,6 +854,8 @@ jobs:
             cp crates/sdroxide-rx888/firmware/LICENSE.txt "$mnt/LICENSE-rx888-firmware.txt"
             cp assets/voices/LICENSE-voice.txt crates/sdroxide-speech/assets/LICENSE-cmudict.txt "$mnt/"
             cp crates/sdroxide-deepcw/LICENSE "$mnt/LICENSE-deepcw.txt"
+            cp crates/sdroxide-voili/LICENSE "$mnt/LICENSE-voili.txt"
+            cp crates/sdroxide-voili/NOTICE "$mnt/NOTICE-voili.txt"
             ln -s /Applications "$mnt/Applications"
             hdiutil detach "$mnt" || { sleep 5; hdiutil detach "$mnt" -force; }
             hdiutil convert rw.dmg -format UDZO -ov -o "out/$PKG.dmg"
@@ -1010,6 +1022,8 @@ jobs:
           **Testing:** only the Linux x86_64 version is used by the author. The ARM64, Windows and macOS builds come out of the same sources but are **untested**.
 
           **Remote operation:** not compatible with official SDR Oxide clients and servers. Use this build on both ends.
+
+          **NR engine VOICE:** taken over from upstream pull request #981 ahead of upstream. It runs on the graphics card (Vulkan, Metal or DirectX 12) and downloads its model, Inworld Voice Isolator v1 (233 MB, Apache-2.0), from Hugging Face the first time it is chosen. Tested only on Linux with an Intel Arc B580.
 
           ### Source code and licences
 
