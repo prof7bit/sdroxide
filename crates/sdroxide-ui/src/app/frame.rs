@@ -1436,15 +1436,14 @@ impl SdroxideApp {
         };
         PanadapterInputs {
             // A click sets the tone offset in the modes that park on an agreed
-            // dial and pick a signal inside the sub-band. Not in RTTY: its tone
-            // pair is a standard (2125/2295 Hz), stations are spread across the
-            // band rather than stacked in one window, and dragging mark and
-            // space onto each one in turn walks them out of the transmit
-            // filter. There a click tunes the dial so the signal lands on the
-            // pair, exactly as CW does.
+            // dial and pick a signal inside the sub-band. RTTY too, although it
+            // starts on the standard tone pair: a click takes the pair to the
+            // signal, as it does the cursor in PSK. Not in NAVTEX, where a
+            // click tunes the dial so the signal lands on the pair, exactly as
+            // CW does.
             cursor: Some(spectrum_view::AudioCursor {
                 hz: audio_hz,
-                click_sets_offset: !mode.holds_standard_tones(),
+                click_sets_offset: mode != Mode::Navtex,
                 // CW only for now: RTTY and WEFAX sit off their dials too and
                 // could follow, but each wants checking against real signals
                 // first.

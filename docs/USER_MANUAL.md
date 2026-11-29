@@ -4920,15 +4920,13 @@ panel is a live **messaging area** instead of a QSO sequencer.
 - Tune exactly onto a signal with the **−/+** buttons (±10 Hz) — or click its
   skimmer label (see [Skimmers](#4-skimmers)). In RTTY, two amber
   lines on the waterfall mark the expected mark/space tones to tune between.
-- **In PSK the cursor moves to the signal; in RTTY the signal moves to the
-  cursor.** Click the waterfall in PSK (or Olivia, THOR, FSQ, Hell) and the tone
-  offset follows your pointer, which is how you work several stations inside one
-  passband. RTTY does not work that way: its tones are standardised at 2125 and
-  2295 Hz, that is where everyone else's receiver expects them and where a
-  transmit filter passes them cleanly, so a click **tunes the dial** until the
-  signal lands on the pair instead of dragging the pair onto the signal — just
-  as CW does ([2.14](#214-cw-decoding-and-keyboard-sending)). The **−/+**
-  buttons still move the tones if you want them somewhere else.
+- **A click moves the cursor to the signal.** Click the waterfall in PSK, RTTY,
+  Olivia, THOR, FSQ or Hell and the tone offset follows your pointer — the dial
+  stays where it is — which is how you work several stations inside one
+  passband. RTTY starts on the standard tone pair, 2125 and 2295 Hz, and returns
+  to it when the mode is chosen again. That is where a transmit filter passes the
+  tones cleanly, so for a station far from it, check your transmit audio or turn
+  the dial to bring the signal nearer.
 - **The MHz figure beside the offset is the frequency you are working**, and the
   one to log and to give on the air. The big readout at the top of the window is
   the *dial*, which in RTTY sits a whole tone pair — about 2.2 kHz — below the
