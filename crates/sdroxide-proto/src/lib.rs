@@ -1802,7 +1802,15 @@ use sdroxide_types::{
 /// 64225: `RadioState` gains `rade_lsb` on its tail, and `Command` a trailing
 /// `SetRadeSideband` and `FollowRadeSideband`. `Spot` and `FreeDvStation` gain
 /// `lsb` on their tails.
-pub const PROTO_VERSION: u16 = 64_225;
+///
+/// v226 in upstream's pull request #981: Voice, a sixth NR engine (Inworld
+/// Voice Isolator, `sdroxide-voili`). `NrLevel` gains `VoiceLow`, `VoiceMed`
+/// and `VoiceHigh` (discriminants 16..18); every state frame carries a level,
+/// so a peer without them fails to decode one that has Voice selected.
+///
+/// 65225: that pull request merged here ahead of upstream, on the same v225
+/// base.
+pub const PROTO_VERSION: u16 = 65_225;
 const VERSION_BYTE: u8 = 0x12;
 
 #[derive(Debug, thiserror::Error)]
