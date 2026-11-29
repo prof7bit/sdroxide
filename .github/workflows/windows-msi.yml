@@ -113,6 +113,16 @@ jobs:
           echo "CARGO_BUILD_TARGET=x86_64-pc-windows-gnu" >> "$GITHUB_ENV"
           echo "D:/a/_temp/msys64/mingw64/bin" >> "$GITHUB_PATH"
           echo "D:/a/_temp/msys64/usr/bin" >> "$GITHUB_PATH"
+      # Same windres fix as in .github/actions/setup-windows-build (see
+      # windres-slashes.c there).
+      - name: Put a slash-fixing windres first on PATH
+        run: |
+          real=$(cygpath -m "$(command -v windres)")
+          dir=$(cygpath -m "$RUNNER_TEMP")/windres-slashes
+          mkdir -p "$dir"
+          gcc -O2 -DREAL="\"$real\"" -o "$dir/windres.exe" .github/actions/setup-windows-build/windres-slashes.c
+          echo "$dir" >> "$GITHUB_PATH"
+          echo "windres -> $dir/windres.exe -> $real"
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
