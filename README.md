@@ -1,6 +1,6 @@
 > ## ⚠️ About this branch
 >
-> This is **not an official SDR Oxide release**. It is `rade-v2`, my private, experimental branch, based on version 1.7.4 and made for me and my friends to try out **FreeDV RADE V2**.
+> This is **not an official SDR Oxide release**. It is `rade-v2`, my private, experimental branch, based on version 1.8.0 and made for me and my friends to try out **FreeDV RADE V2**.
 > Expect rough edges and possible incompatibilities (RADE V2 itself is still in development), and please don't report problems with it to the upstream project; the rest of this README describes the official program.
 >
 > - **RADE V2** next to V1, switchable on the RADE panel, also from remote and web clients
@@ -9,11 +9,9 @@
 > - **FreeDV Reporter:** additionally uses the RADE V2 test server; V1/V2 markers on the panadapter
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of overs
 > - **RADE receive:** a narrower filter for each version; click the middle of a signal to tune to it
-> - **Panadapter:** a sharper zoomed waterfall with steady brightness while zooming, levels held while transmitting; more spot labels side by side
-> - **Operating:** in RTTY a click moves the cursor, CW has its own click rounding, CW skimmer boxes show the speed, and the digital-mode panel opens two thirds of the way
-> - **Speaker audio:** old audio no longer stays in the output buffer, where it could delay reception by about a second
-> - **JS8:** messages of several frames are shown as they arrive, and the compose box keeps the focus while typing
-> - **NR engine VOICE** (Inworld Voice Isolator on the graphics card), from [upstream pull request #981](https://github.com/dividebysandwich/sdroxide/pull/981) by Hans-Dieter Zucht, merged here ahead of upstream. Needs a GPU with Vulkan, Metal or DirectX 12; the model (233 MB) is downloaded from Hugging Face the first time VOICE is chosen
+> - **Panadapter:** a sharper zoomed waterfall; more spot labels side by side
+> - **Operating:** in RTTY a click moves the cursor, CW skimmer boxes show the speed, and the digital-mode panel opens two thirds of the way
+> - **CAT:** a Mode control choice "CAT, SSB via DATA (DIG-U/L)" for radios like the Xiegu G90 that take computer audio only in their data modes
 > - **Not compatible** with official remote clients and servers: use this build on both ends
 >
 > Download: [Releases](https://github.com/prof7bit/sdroxide/releases) for Linux (x86_64 and ARM64, glibc 2.35 or newer), Windows and macOS. Only Linux x86_64 is tested; all other builds are **untested**.

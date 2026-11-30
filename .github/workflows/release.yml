@@ -1053,7 +1053,7 @@ jobs:
 
           **Remote operation:** not compatible with official SDR Oxide clients and servers. Use this build on both ends.
 
-          **NR engine VOICE:** taken over from upstream pull request #981 ahead of upstream. It runs on the graphics card (Vulkan, Metal or DirectX 12) and downloads its model, Inworld Voice Isolator v1 (233 MB, Apache-2.0), from Hugging Face the first time it is chosen. Tested only on Linux with an Intel Arc B580.
+          **NR engine VOICE:** it runs on the graphics card (Vulkan, Metal or DirectX 12) and downloads its model, Inworld Voice Isolator v1 (233 MB, Apache-2.0), from Hugging Face the first time it is chosen. Tested only on Linux with an Intel Arc B580.
 
           ### Source code and licences
 
