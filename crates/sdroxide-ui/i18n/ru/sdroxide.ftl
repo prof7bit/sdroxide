@@ -2050,8 +2050,8 @@ topbar-logbook-spots-awards-memories-scanner = Журнал, споты, наг�
 topbar-system = СИСТЕМА
 topbar-linked = Связано
 topbar-not-linked = Не связано
-topbar-bar-trace = столбцы / след
-topbar-needle-bar-trace = стрелка / столбцы / след
+topbar-bar-trace = столбцы / светодиоды / след
+topbar-needle-bar-trace = стрелка / столбцы / светодиоды / след
 topbar-swap-vfos = Поменять VFO местами
 topbar-copy-b = Копировать A в B
 topbar-clip = Буфер: левый — заполнить / правый — очистить
@@ -2299,6 +2299,20 @@ topbar-recent = НЕДАВНИЕ
 topbar-recent-empty =
     Заполняется после 3 с на месте
 topbar-mode = РЕЖИМ
+topbar-recent-more = ЕЩЁ { $n }
+topbar-recent-less = МЕНЬШЕ
+topbar-mode-tab-voice = Голос
+topbar-mode-tab-broadcast = Вещание
+topbar-mode-tab-keyboard = Клавиатура
+topbar-mode-tab-weak = Слабый сигнал
+topbar-mode-tab-utility = Службы
+topbar-mode-legend-tx = передаёт
+topbar-mode-legend-rx = только приём
+topbar-digi-image = Изображение
+topbar-digi-data = Данные
+topbar-digi-aviation = Авиация
+topbar-digi-sea = Море
+topbar-digi-probes = Зонды
 
 ## Верхняя панель: чипы окон блока «Система».
 

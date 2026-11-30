@@ -468,6 +468,12 @@ pub struct SdroxideApp {
     /// Result of the last PlutoSDR "Test connection".
     pluto_test_result: Option<TestOutcome>,
     seen_first_state: bool,
+    /// The decimations this screen's DEC chip has asked for and not yet seen
+    /// land. A change it did not ask for — `L SPECTRUM_SPAN` over rigctl,
+    /// another client — refits the view to the whole new span; one it did ask
+    /// for keeps the operator's zoom, as before. See `DecimAsks` and
+    /// `refit_on_outside_span_change` in `spectrum.rs`.
+    decim_asks: spectrum::DecimAsks,
     show_memories: bool,
     /// The RDS window. Opened from the RDS chip in the receive menu, which only
     /// appears on WFM.
@@ -1811,6 +1817,7 @@ impl SdroxideApp {
             pluto_devices: Vec::new(),
             pluto_test_result: None,
             seen_first_state: false,
+            decim_asks: spectrum::DecimAsks::default(),
             show_memories: false,
             show_rds: false,
             show_drm: false,
@@ -2703,6 +2710,15 @@ impl SdroxideApp {
     /// the top bar leaves its PTT out until the engine has said what it has.
     pub(in crate::app) fn tx_capable(&self) -> bool {
         self.caps.as_ref().is_some_and(|c| c.is_transmit_capable())
+    }
+
+    /// Whether the band/mode menu marks which modes transmit. Not transmitter
+    /// chrome, so the radio-only question is the right one here: the menu is
+    /// where a mode is *chosen*, each chip carries its own mode's answer, and
+    /// the mode in use has no say in what the others can do. On a radio that
+    /// cannot transmit at all, nothing is marked.
+    pub(in crate::app) fn marks_tx_modes(&self) -> bool {
+        self.tx_capable()
     }
 
     /// Whether the **station chrome** may offer a transmitter on this screen.

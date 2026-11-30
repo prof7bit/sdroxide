@@ -995,6 +995,18 @@ impl Mode {
         )
     }
 
+    /// True for the modes that put themselves on the air when keyed — what the
+    /// band/mode menu marks with its red edge bar.
+    ///
+    /// Narrower than `!is_rx_only()`: WFM, SPEC, DRM and HFDL are not refused a
+    /// PTT (a key-up there sends a bare carrier, which has its uses for tuning
+    /// an amplifier), but none of them has a modulator, so nothing of the mode
+    /// itself goes out. CW counts: its keyer transmits it without a modulator.
+    /// Pinned against the real transmit path by a test in `sdroxide-dsp`.
+    pub fn transmits(self) -> bool {
+        !self.is_rx_only() && !matches!(self, Mode::Wfm | Mode::Spec | Mode::Drm | Mode::Hfdl)
+    }
+
     /// True for Hellschreiber. Forks the digi panel to the scrolling raster UI:
     /// unlike the keyboard modems there is nothing to decode into text, so it
     /// gets its own controller and panel rather than joining `is_text_modem`.
@@ -1994,7 +2006,7 @@ pub enum NrLevel {
     Nr2Low,
     Nr2Med,
     Nr2High,
-    // Voice (Inworld Voice Isolator, `sdroxide-voili`) — appended in v226,
+    // Voice (Inworld Voice Isolator, `sdroxide-voili`) — appended in v231,
     // discriminants 16..18.
     VoiceLow,
     VoiceMed,
@@ -2192,10 +2204,6 @@ impl NrLevel {
         }
     }
 
-    /// DeepFilterNet's attenuation limit, in dB — the most it may take out of
-    /// any band. A limit rather than a wet/dry blend because it is the knob the
-    /// network itself exposes: a capped mask still tracks the speech, where a
-    /// dry blend at 45 % puts 45 % of the noise back with it.
     /// Voice's share of the original in its output, by strength: 20 % at Low,
     /// 5 % at Med, none at High. The original carries what the voice model
     /// takes for noise and all above the 6 kHz band it is run over; at High
@@ -2212,6 +2220,10 @@ impl NrLevel {
         }
     }
 
+    /// DeepFilterNet's attenuation limit, in dB — the most it may take out of
+    /// any band. A limit rather than a wet/dry blend because it is the knob the
+    /// network itself exposes: a capped mask still tracks the speech, where a
+    /// dry blend at 45 % puts 45 % of the noise back with it.
     pub fn df_atten_db(self) -> f32 {
         match self {
             NrLevel::DfLow => 6.0,

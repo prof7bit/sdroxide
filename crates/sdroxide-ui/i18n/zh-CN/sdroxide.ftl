@@ -2022,8 +2022,8 @@ topbar-logbook-spots-awards-memories-scanner = 日志、信号、奖项、记忆
 topbar-system = 系统
 topbar-linked = 已连接
 topbar-not-linked = 未连接
-topbar-bar-trace = 条形 / 轨迹
-topbar-needle-bar-trace = 指针 / 条形 / 轨迹
+topbar-bar-trace = 条形 / LED / 轨迹
+topbar-needle-bar-trace = 指针 / 条形 / LED / 轨迹
 topbar-swap-vfos = 交换 VFO
 topbar-copy-b = 将 A 复制到 B
 topbar-clip = 剪贴板：左键复制／右键清空
@@ -2271,6 +2271,20 @@ topbar-recent = 最近
 topbar-recent-empty =
     在一处停留 3 秒后记录
 topbar-mode = 模式
+topbar-recent-more = 另外 { $n } 个
+topbar-recent-less = 收起
+topbar-mode-tab-voice = 语音
+topbar-mode-tab-broadcast = 广播
+topbar-mode-tab-keyboard = 键盘
+topbar-mode-tab-weak = 弱信号
+topbar-mode-tab-utility = 业务
+topbar-mode-legend-tx = 可发射
+topbar-mode-legend-rx = 仅接收
+topbar-digi-image = 图像
+topbar-digi-data = 数据
+topbar-digi-aviation = 航空
+topbar-digi-sea = 海事
+topbar-digi-probes = 探空
 
 ## 顶部栏：系统框中的窗口标签。
 

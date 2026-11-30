@@ -1727,6 +1727,7 @@ impl SdroxideApp {
                 RadioEvent::State(s) => {
                     let prev_vfo = self.state.active_freq_hz();
                     let prev_rate = self.state.sample_rate;
+                    let prev_decimation = self.state.decimation;
                     let prev_mode = self.state.rx[0].mode;
                     let prev_band = self.state.band;
                     self.state = s;
@@ -1750,7 +1751,7 @@ impl SdroxideApp {
                     {
                         self.clear_digi_band_rx();
                     }
-                    self.recenter_if_tuned_away(prev_vfo, prev_rate);
+                    self.recenter_if_tuned_away(prev_vfo, prev_rate, prev_decimation, now);
                     // The announcer diffs *this* — the engine's own snapshot —
                     // rather than `self.state` per frame, because the UI
                     // mutates that optimistically before the engine confirms
@@ -2430,6 +2431,7 @@ impl SdroxideApp {
     /// ↑/↓ ±1 kHz, PgUp/PgDn ±10 kHz, M mute, N noise blanker, F fit span.
     fn control_inputs(&mut self, ctx: &egui::Context, now: f64, cmds: &mut Vec<Command>) {
         let mut speech_acts: Vec<sdroxide_types::Action> = Vec::new();
+        let floor_shift = self.floor_shift_db(now);
         // Destructured rather than borrowed field-by-field: the runtime needs
         // `state` and the window flags mutably at the same time, and they are
         // disjoint parts of `self`.
@@ -2472,6 +2474,7 @@ impl SdroxideApp {
             rig_squelch,
             agc_without_off,
             zoom_out,
+            floor_shift,
         };
         input.poll_pointer_and_keys(ctx, state, &mut sink, cmds);
         #[cfg(not(target_arch = "wasm32"))]
@@ -2502,6 +2505,7 @@ impl SdroxideApp {
         cmds: &mut Vec<Command>,
     ) {
         let mut speech_acts: Vec<sdroxide_types::Action> = Vec::new();
+        let floor_shift = self.floor_shift_db(now);
         let SdroxideApp {
             state,
             view,
@@ -2537,6 +2541,7 @@ impl SdroxideApp {
             rig_squelch,
             agc_without_off,
             zoom_out,
+            floor_shift,
         };
         crate::input::apply_action(
             act,
@@ -2583,6 +2588,7 @@ impl SdroxideApp {
     /// De-assert every held control. Closing the window while a footswitch or
     /// a bound key is down must not leave the transmitter keyed.
     pub(in crate::app) fn release_held_controls(&mut self, cmds: &mut Vec<Command>) {
+        let floor_shift = self.floor_shift.get();
         let SdroxideApp {
             input,
             state,
@@ -2621,6 +2627,7 @@ impl SdroxideApp {
             agc_without_off,
             // Releasing held keys never pans or zooms, so the passband will do.
             zoom_out: (state.center_hz, state.sample_rate),
+            floor_shift,
         };
         input.release_all(state, &mut sink, cmds);
     }

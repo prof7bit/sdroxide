@@ -2044,8 +2044,8 @@ topbar-logbook-spots-awards-memories-scanner = Diario, spots, diplomas, memorias
 topbar-system = SISTEMA
 topbar-linked = Enlazado
 topbar-not-linked = Sin enlazar
-topbar-bar-trace = barra / traza
-topbar-needle-bar-trace = aguja / barra / traza
+topbar-bar-trace = barra / LED / traza
+topbar-needle-bar-trace = aguja / barra / LED / traza
 topbar-swap-vfos = Intercambiar VFO
 topbar-copy-b = Copiar A a B
 topbar-clip = Portapapeles: izquierdo llena / derecho vacía
@@ -2293,6 +2293,20 @@ topbar-recent = RECIENTES
 topbar-recent-empty =
     Se llena tras 3 s en un lugar
 topbar-mode = MODO
+topbar-recent-more = { $n } MÁS
+topbar-recent-less = MENOS
+topbar-mode-tab-voice = Voz
+topbar-mode-tab-broadcast = Radiodifusión
+topbar-mode-tab-keyboard = Teclado
+topbar-mode-tab-weak = Señal débil
+topbar-mode-tab-utility = Servicios
+topbar-mode-legend-tx = transmite
+topbar-mode-legend-rx = solo recepción
+topbar-digi-image = Imagen
+topbar-digi-data = Datos
+topbar-digi-aviation = Aviación
+topbar-digi-sea = Mar
+topbar-digi-probes = Sondas
 
 ## Top bar: the System box's window chips.
 

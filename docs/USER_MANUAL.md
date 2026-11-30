@@ -383,18 +383,23 @@ shift-clicking anywhere else on the panadapter does.
 ### 2.4 Bands and modes
 
 Click the **Band / Mode** button (which reads, for example, `20M · USB`) to open a
-popup with three rows:
+popup with three sections:
 
-- **BAND:** `160M 80M 60M 40M 30M 20M 17M 15M 12M 10M 6M 4M 2M 1.25M 70CM 33CM
-  23CM 13CM 9CM 6CM GEN`. Each
+- **BAND:** `160M 80M 60M 40M 30M 20M 17M 15M 12M 10M`, then on rows of their
+  own `6M 4M 2M 1.25M 70CM 33CM 23CM 13CM 9CM 6CM GEN`, every button the same
+  width. Each
   band remembers your last frequency, mode, and filter — up to three of them,
   a stack. Pressing the button of the band you are already on stores where you
   are into the entry you are on and steps to the next one, so a few presses go
-  round the stack and come back to exactly where you left. A digital mode is the
+  round the stack and come back to exactly where you left. While the stack has
+  fewer than three, the place you tuned away from stays as well, so tuning about
+  a band and pressing its button builds up its three places. A digital mode is the
   exception: a band left in FT8, WSPR or another mode with its own panel comes
   back in that mode only while you are in it. From SSB, AM or FM a band button
   passes those entries over and lands on its last SSB, CW, AM or FM entry, or on its
-  default, exactly as tuning out of a band keeps your mode. To work a digital
+  default, exactly as tuning out of a band keeps your mode. Such an entry is kept
+  beside the three, not in place of one: each band keeps its last place in each
+  digital mode on top of three SSB, CW, AM or FM places. To work a digital
   mode, choose it. A band your region's
   band plan does not have gets no button at all — `4M` (70 MHz) is an amateur
   allocation in IARU Region 1 only, so it is absent in Regions 2 and 3, and
@@ -408,16 +413,28 @@ popup with three rows:
   [§2.15](#215-band-conditions). In a digital mode, the bands where that mode
   has a standard calling frequency carry a cyan underline; see
   [§3.1](#31-general-considerations).
-- **MODE:** `LSB USB CW AM SAM NFM WFM DRM HD DIGU DIGL DSB ISB SPEC`.
-- **HAM:** the digital modes for working other stations, in four groups —
-  *Talk* (PSK, RTTY, OLIVIA, MT63, ATCHAT, RADE and the other keyboard modes),
-  *Digi modes* (FT8, FT4, FT2, JS8, WSPR and the other slotted modes), *Image*
-  (SSTV, SSTV-FM, RIFP, RFPAINT) and *Data* (PACKET, PACKET-HF, APRS, MERCURY,
-  DATA2G).
-- **MONITOR:** services to listen to — *Aviation* (ADS-B, VDL2, ACARS, HFDL),
-  *Sea* (AIS, NAVTEX, WEFAX) and *Probes* (ISM, RADIOSONDES, SAT, WEATHER
-  SATELLITES, QO-100), whose chips open their windows directly. The full table
-  is in [§3.1](#31-general-considerations).
+- **MODE:** every mode, sorted onto seven tabs, one tab showing at a time. The
+  popup opens on the tab of the mode you are in; a tab you pick stays until the
+  mode changes.
+
+  | Tab | Modes |
+  |---|---|
+  | **Voice** | LSB, USB, CW, AM, SAM, NFM, DSB, ISB, RADE |
+  | **Broadcast** | WFM, DRM, HD RADIO, SPEC |
+  | **Keyboard** | PSK, RTTY, RTTY-FM, OLIVIA, CONTESTIA, THOR, DOMINOEX, MFSK, MT63, FSQ, JTTY, HELL, ATCHAT |
+  | **Weak signal** | FT8, FT4, FT2, JS8, WSPR, PI4, FST4, Q65, JT65, JT9, MSK144, FSK441 |
+  | **Image** | SSTV, SSTV-FM, RIFP, RFPAINT |
+  | **Data** | DIGU, DIGL, PACKET, PACKET-HF, APRS, MERCURY, DATA2G |
+  | **Utility** | *Aviation* (ADS-B, VDL2, ACARS, HFDL), *Sea* (AIS, NAVTEX, WEFAX) and *Probes* (ISM, RADIOSONDES, SAT, WEATHER SATELLITES, QO-100), whose chips open their windows directly |
+
+  On a radio that can transmit, a bar down the left edge of each mode chip says
+  whether that mode does: a solid **red** bar for a mode that transmits, three
+  grey **dots** for one that only receives. A key under the chips repeats it.
+  WFM, DRM, HD RADIO and SPEC count as receive-only, as do HFDL and the rest of
+  the aviation and sea decoders, ISB, PI4, and JT65, JT9, FST4, Q65 and MSK144,
+  whose transmit side is not built yet. In WFM, SPEC, DRM and HFDL the PTT still
+  keys, but it sends a bare carrier, never the mode. On a receiver the chips
+  carry no bar at all. The full table is in [§3.1](#31-general-considerations).
 
 On a desktop or tablet layout the popup carries a **DOCK** chip. It moves the
 selector into a resizable column beside the waterfall so it stays open while you
@@ -433,7 +450,9 @@ column comes back.
 
 Above BAND sit the rows headed **RECENT**, twelve slots, dim until filled:
 your last twelve working places, each a band and a mode with the dial and filter
-you left it on — `40M FT8`, `20M USB`; the dial is in the tooltip. The rows
+you left it on — `40M FT8`, `20M USB`; the dial is in the tooltip. Only the
+first row shows until you click **n MORE** beside the heading (**LESS** folds it
+again); the choice is kept while the program runs. Opened, the rows
 are always full: twelve slots go two, three, four or six to a row as the window
 allows. Click one and the radio goes
 back there, FT8 panel and all if it was FT8, and only then. A place is entered
@@ -755,8 +774,13 @@ menu. Ordinary dragging and keyboard adjustment still work.
     is not speech stays audible; High is the voice alone, with nothing above
     6 kHz. The first time it is selected it
     fetches Inworld's model once (233 MB, checked by SHA-256) into the cache
-    folder, and RNNoise stands in until it is loaded; on a machine without a
-    usable GPU it stays on RNNoise and says so. A build without the `voili`
+    folder, and RNNoise stands in until it is loaded. The download goes in
+    pieces: a connection that stalls for two minutes gives up, and selecting
+    VOICE again carries on where it stopped. When it cannot run — no usable
+    GPU, a download that failed, or a GPU too slow to keep up (a quarter of
+    its steps late over ten seconds) — the picker moves to **RNN** at the same
+    strength, which is what was running in its place, and a notice says why;
+    selecting VOICE again tries once more. A build without the `voili`
     feature (the web client, for one) offers it but always falls back.
   - **SPEC** — a Rust port of **libspecbleach**'s adaptive denoiser. Spectral,
     but with a psychoacoustic model deciding where suppression would be audible,
@@ -1690,6 +1714,21 @@ Clicking the meter cycles its faces:
   movement does.
 - **Bar** — a horizontal gradient bar with a graduated scale beneath it and a
   peak-hold marker that falls back after a moment.
+- **LEDs** — the bar's scale as a row of equal blocks with a small gap
+  between them, across the middle 70 % of the meter, with no glass behind
+  them (the panel shows through; transmit still washes it red):
+  green up to S9, red from S9 to S9+60. Each block is 1 dB where the meter
+  is wide enough, 2 dB in the desktop top bar, and 3 or 6 dB on a narrower
+  meter, so they stay visible; one always ends at S9.
+  The held peak stays on as one brighter block. Above the blocks the
+  reading is printed larger and in bold at the top right, in the frequency
+  readout's amber: the S reading (`S9+15dB`) with the level under it
+  (`-80dBm`). Every character has a slot of the same width, so the
+  readings hold still as they change: the S, the `S9+` and the `dB` keep
+  their places, and the level's `dBm` stays put while its number grows to
+  the left. On transmit the ALC
+  and PO/SWR rows are blocks too, in the bar's colours, under the usual
+  transmit header.
 - **Trace** — the last fifteen seconds plotted as a scrolling graph, which is
   the one to watch for fading and QSB. **Right-click** it for two rows:
   **flow** LEFT (the default: the plot moves left, the live reading at the
@@ -1723,7 +1762,7 @@ radio — it is written to `smeter_style` in the `[ui]` table of `config.toml` t
 moment you click, so it survives a restart however the last session ended, and
 every radio comes back up wearing it.
 
-On transmit all three switch to a transmit meter, stacked in two rows. The top
+On transmit every face switches to a transmit meter, stacked in two rows. The top
 row is **ALC**. On a rig that reports its own ALC over CAT — Icom CI-V rigs do —
 that is the rig's figure, which is the one that answers "am I overdriving it";
 on anything else it is sdroxide's own drive level, which is how hard the audio
@@ -2254,7 +2293,8 @@ is transmitting. Three kinds:
 - **RANGE** — a slice of a band on a channel grid. Pick a **Band** from the
   list — every amateur band of your region plus the broadcast, CB and AM
   allocations — or give it a **From** and a **to** in MHz, a **Step** (5 / 6.25 / 8.33 / 10 / 12.5 / 25 kHz) and a mode.
-- **PANO** — a panorama: a range swept without stopping. Pick a **Band** or
+- **BUILD PANO** (PANO for short below) — a panorama: a range swept without
+  stopping. The chip says what it does, as the others say what they scan. Pick a **Band** or
   give it a **From** and a **to** in MHz; nothing else applies, because it
   stops nowhere. A new range starts the panorama afresh; **CLR** does the same
   on the range it has, throwing the picture away. Its status line names the
@@ -2288,6 +2328,18 @@ is transmitting. Three kinds:
   next, run the front end on a fixed gain. A range from 0 to 30 MHz on an
   RTL-SDR needs direct sampling (its settings, *Auto* does it); a slice the
   front end cannot reach is drawn from its neighbours.
+
+  **Doppelblick: real stations, not the receiver's own.** Every other sweep
+  takes its slices from half a stride further on, so each frequency is seen
+  from two distances to the centre. A station stays at its frequency; what the
+  receiver makes of its own centre — DC residue, LO leakage, the mirror image
+  of a strong station, spurs — moves with the centre. After each pair of
+  sweeps every bin's odds of being real are updated (a Bayes log-odds, older
+  pairs counting less), and a peak taken for the receiver's own is lowered to
+  the noise floor around it before the strip, its S/N line and a recording
+  get the row. A signal that keyed up between the two looks counts for
+  neither. The first sweep is shown as it is; the cleaning starts with the
+  second. A range one slice covers has no second look.
 
   ![PANO on an RTL-SDR in direct sampling: 1–16 MHz as one strip, S/N line on](images/pano-rtlsdr-hf.jpg)
 
@@ -2883,7 +2935,7 @@ go out.
 
 #### 2.16.2 Weather satellites (NOAA APT and Meteor LRPT)
 
-The **WEATHER SATELLITES** chip under **MONITOR › Probes** in the Band/Mode
+The **WEATHER SATELLITES** chip under **Utility › Probes** in the Band/Mode
 popup, or the one at the top right of the SAT window, opens a
 window of its own with the picture a weather satellite sends on 137 MHz, drawn
 as it comes in. It is not a radio mode: the decoder runs off its own
@@ -4199,16 +4251,18 @@ is a list of paths rather than contacts (3.11).
 ### 3.1 General considerations
 
 Every digital mode is entered the same way: open the Band/Mode popup and choose
-the mode under **HAM** or **MONITOR**. The two sections sort the digital modes by
-what you are after, with a small heading over each group:
+the mode on its tab under **MODE**. The tabs sort the modes by what you are
+after:
 
-| Section | Group | Modes |
+| Tab | Group | Modes |
 |---|---|---|
-| **HAM** — working other stations | Talk | PSK, RTTY, RTTY-FM, OLIVIA, CONTESTIA, THOR, DOMINOEX, MFSK, MT63, FSQ, JTTY, HELL, ATCHAT, RADE |
-| | Digi modes | FT8, FT4, FT2, JS8, WSPR, PI4, FST4, Q65, JT65, JT9, MSK144, FSK441 |
-| | Image | SSTV, SSTV-FM, RIFP, RFPAINT |
-| | Data | PACKET, PACKET-HF, APRS, MERCURY, DATA2G |
-| **MONITOR** — services to listen to | Aviation | ADS-B, VDL2, ACARS, HFDL |
+| **Voice** | | LSB, USB, CW, AM, SAM, NFM, DSB, ISB, RADE |
+| **Broadcast** | | WFM, DRM, HD RADIO, SPEC |
+| **Keyboard** — conversation at typing speed | | PSK, RTTY, RTTY-FM, OLIVIA, CONTESTIA, THOR, DOMINOEX, MFSK, MT63, FSQ, JTTY, HELL, ATCHAT |
+| **Weak signal** — fixed messages in timed slots | | FT8, FT4, FT2, JS8, WSPR, PI4, FST4, Q65, JT65, JT9, MSK144, FSK441 |
+| **Image** | | SSTV, SSTV-FM, RIFP, RFPAINT |
+| **Data** | | DIGU, DIGL, PACKET, PACKET-HF, APRS, MERCURY, DATA2G |
+| **Utility** — services to listen to | Aviation | ADS-B, VDL2, ACARS, HFDL |
 | | Sea | AIS, NAVTEX, WEFAX |
 | | Probes | ISM, RADIOSONDES, SAT, WEATHER SATELLITES, QO-100 |
 
@@ -4223,7 +4277,7 @@ while its window is open or its decoder is running; clicking a lit one closes
 its window. The **SAT** and **ISM** buttons in the System box still open the
 same windows.
 
-Rest the pointer on any mode chip, in MODE as well as under HAM and MONITOR, for
+Rest the pointer on any mode chip, on any tab, for
 three seconds and a one-line tooltip says what the mode is and where it is
 used. The wait is longer than for other tooltips so that the chips can be
 clicked in passing without one opening over the next.
@@ -4281,7 +4335,7 @@ FT8, FT4, FT2, JS8 and WSPR are worked on **one dial frequency per band**, in
 lockstep with everyone else on it — a receiver a few kilohertz off is not
 off-centre, it is deaf — and each of them keeps its own. On 20 m that is 14.074,
 14.080, 14.084, 14.078 and 14.095600 respectively, so even arriving from the
-mode next door is a move. Picking one of them under **HAM › Digi modes** therefore
+mode next door is a move. Picking one of them on the **Weak signal** tab therefore
 tunes the dial to that band's agreed frequency, the same way APRS, ADS-B, VDL2
 and AIS already do ([3.12](#312-aprs), [3.13](#313-ads-b-aircraft-on-1090-mhz),
 [3.15](#315-vdl2-what-the-aircraft-are-saying),
@@ -4391,8 +4445,8 @@ The FT8/FT4/FT2 decode list has its own **CSV** and **ADIF** buttons instead
 ### 3.2 FT8, FT4 and FT2
 
 **FT8**, **FT4** and **FT2** are the automatic modes: timeslot-based, with QSO
-sequencing, a world map, a transcript, and automatic logging. Choose one under
-**HAM › Digi modes** ([3.1](#31-general-considerations)) and the operating panel
+sequencing, a world map, a transcript, and automatic logging. Choose one on
+the **Weak signal** tab ([3.1](#31-general-considerations)) and the operating panel
 appears in the lower part of the window.
 
 Choosing one also puts the **dial** on that band's agreed frequency — 14.074,
@@ -4921,7 +4975,7 @@ The log is stored in `qso_log.json`.
 
 ### 3.3 PSK31 and RTTY
 
-Choose **PSK** or **RTTY** under **HAM › Talk** in the Band/Mode popup. As with
+Choose **PSK** or **RTTY** on the **Keyboard** tab in the Band/Mode popup. As with
 FT8/FT4/FT2 the panadapter switches to a zoomed sub-band waterfall, but the lower
 panel is a live **messaging area** instead of a QSO sequencer.
 
@@ -5040,7 +5094,7 @@ transmit. A label already in that mode leaves your own offset alone.
 **On VHF and UHF, use RTTY-FM instead.** Some national societies still send
 their weekly bulletin as RTTY on a 2 m FM channel, and that is not the same
 signal as RTTY on a sideband — the tone pair modulates an FM carrier rather than
-riding on one edge of a passband. **RTTY-FM** is under HAM › Talk beside RTTY.
+riding on one edge of a passband. **RTTY-FM** is on the Keyboard tab beside RTTY.
 
 Everything about the modem is the same: the same Baudot alphabet, the same
 2125/2295 Hz tone pair, the same shift, baud and **Reverse** controls and the
@@ -5062,7 +5116,7 @@ store it in a memory.
 
 ### 3.4 Olivia, THOR and FSQ
 
-Three more keyboard modes are under **HAM › Talk**. **Olivia** and **THOR** reuse
+Three more keyboard modes are on the **Keyboard** tab. **Olivia** and **THOR** reuse
 the same messaging panel as PSK/RTTY — including **SEND ON RETURN**
 ([3.3](#33-psk31-and-rtty)), which is worth a look in these modes in particular:
 at 32/1000 Olivia a typed correction takes long enough to send that it is better
@@ -5111,7 +5165,7 @@ signals.
 
 #### 3.4.1 MT63
 
-**MT63** is under HAM › Talk with the other keyboard modes and uses the same
+**MT63** is on the Keyboard tab with the other keyboard modes and uses the same
 messaging panel, including **SEND ON RETURN**. It is fldigi's 64-carrier mode:
 every character is spread over all 64 carriers by a Walsh code and interleaved
 over the next 32 (or 64) characters, so it rides through fading, static crashes
@@ -5218,7 +5272,7 @@ against fldigi on the air.
 
 ### 3.5 Hellschreiber
 
-Choose **HELL** under **HAM › Talk** for **Hellschreiber** — the oldest digital
+Choose **HELL** on the **Keyboard** tab for **Hellschreiber** — the oldest digital
 mode still in regular amateur use, and the only one you read with your eyes
 instead of a decoder.
 
@@ -5335,7 +5389,7 @@ more here than the numbers do. Check them against a current plan for your region
 
 ### 3.6 SSTV
 
-Choose **SSTV** under **HAM › Image** to send and receive pictures. The panel has
+Choose **SSTV** on the **Image** tab to send and receive pictures. The panel has
 a received-image gallery on the left and a transmit compositor on the right, with
 a row of mode buttons across the top: **Auto**, **Scottie 1**, **Scottie 2**,
 **Scottie DX**, **Martin 1**, **Martin 2**, **Robot 72**, **Robot 36**,
@@ -5390,7 +5444,7 @@ radio whose SSB modulation source is already set to USB, or one with no data
 mode at all.
 
 **On VHF and UHF, use SSTV-FM instead.** Above 30 MHz a picture is normally sent
-on an FM carrier rather than a sideband, so HAM › Image has a second entry —
+on an FM carrier rather than a sideband, so the Image tab has a second entry —
 **SSTV-FM** — beside SSTV. Everything about the picture is the same: the same
 transmission modes, the same decoder, the same gallery and the same
 compositor. What differs is the radio underneath. SSTV puts a CAT-controlled rig
@@ -5529,7 +5583,7 @@ QSSTV does it — see [Received pictures → FTP](#received-pictures--ftp) on th
 
 ### 3.7 RIFP (Radio Image Framing Protocol)
 
-Choose **RIFP** under **HAM › Image** to send and receive pictures over
+Choose **RIFP** on the **Image** tab to send and receive pictures over
 [draft-dulaunoy-rifp-00](https://datatracker.ietf.org/doc/draft-dulaunoy-rifp/) —
 a packetised image protocol, and the only mode here that is *not* single
 sideband. Its `rifp-cpfsk-4800` radio profile keys the carrier itself:
@@ -5599,7 +5653,7 @@ extension.
 
 ### 3.8 Weather fax (WEFAX / radiofax)
 
-Choose **WEFAX** under **MONITOR › Sea** to receive the weather charts the
+Choose **WEFAX** under **Utility › Sea** to receive the weather charts the
 meteorological services broadcast on short wave — surface analyses, wave
 heights, ice edges, satellite composites. It is **receive only**: these are
 commercial and military transmitters, and an amateur station has nothing to send
@@ -5725,7 +5779,7 @@ does not reappear on the next listing.
 
 ### 3.9 JS8
 
-Choose **JS8** under **HAM › Digi modes**. JS8 uses FT8's waveform — the same eight
+Choose **JS8** on the **Weak signal** tab. JS8 uses FT8's waveform — the same eight
 tones in the same 79-symbol frame — but carries a conversation instead of a
 contest exchange: free text, questions you can ask another station, and a
 periodic "I am here" heartbeat. Because it is slotted like FT8 it decodes far
@@ -5977,7 +6031,7 @@ decision for the operator.
 
 ### 3.10 RF Paint (spectrum painting)
 
-Choose **RFPAINT** under **HAM › Image** for **RF Paint** — a transmit-only mode
+Choose **RFPAINT** on the **Image** tab for **RF Paint** — a transmit-only mode
 that draws text and pictures **directly onto a receiver's waterfall**. There is no
 decoder and no message format: the picture *is* the signal. Anyone watching their
 panadapter on your frequency simply *sees* what you paint, so it is a fun way to
@@ -6017,7 +6071,7 @@ your own waterfall like any other signal.
 
 ### 3.11 WSPR (Weak Signal Propagation Reporter)
 
-Choose **WSPR** under **HAM › Digi modes**. This is the one mode here that is not
+Choose **WSPR** on the **Weak signal** tab. This is the one mode here that is not
 trying to make a contact. A WSPR transmission is 110.6 seconds of four-tone FSK
 six hertz wide, carrying a callsign, a four-character grid and a power level and
 nothing else, sent in a two-minute slot. It decodes about ten decibels below
@@ -6160,7 +6214,7 @@ both use the callsign and grid from the General tab.
 
 ### 3.12 APRS
 
-Choose **APRS** under **HAM › Data**. This is the Automatic Packet Reporting
+Choose **APRS** on the **Data** tab. This is the Automatic Packet Reporting
 System: 1200 baud AX.25 on one shared FM channel per region, carrying positions,
 weather, telemetry, objects and short messages. It is not a QSO mode — almost
 everything on the channel is a broadcast that nobody answers — so the panel is a
@@ -6398,7 +6452,7 @@ hundredths of an inch the protocol carries.
 
 ### 3.13 ADS-B (aircraft on 1090 MHz)
 
-Choose **ADS-B** under **MONITOR › Aviation**. Like everything under MONITOR it
+Choose **ADS-B** under **Utility › Aviation**. Like everything on the Utility tab it
 is a service to listen to: there is no QSO to work and no transmitter, only a
 signal to point the radio at. Every civil aircraft in the sky transmits its identity,
 altitude, velocity and position on 1090 MHz, twice a second, in clear and with a
@@ -6796,8 +6850,10 @@ charter, a diversion or a callsign reused for another flight will show the
 wrong airports or none. An aircraft far off its dashed line is the sign.
 
 Nothing is fetched until **Online lookups** is ticked in ADS-B SETUP; it is off
-by default, and the ROUTE, TYPE and country columns, the card's extra lines and
-the map's AIRPORTS layer stay empty without it. Once on, the data is fetched as
+by default, and without it the ROUTE, TYPE and country columns, the card's extra
+lines and the map's AIRPORTS layer show only what an earlier session fetched
+and left on disk (nothing goes out). The switch belongs to the radio, as the
+rest of the view does: an ADS-B receiver set up anew starts with it off. Once on, the data is fetched as
 aircraft are heard: one small file per airline and one
 per group of airports, from `raw.githubusercontent.com`, and kept for a week in
 the `adsb-routes` folder of the configuration directory. Only the file name is
@@ -6805,6 +6861,15 @@ asked for — nothing about your station or the aircraft is sent. A callsign tha
 is a registration (private flights) has no route. Without a network connection
 the column stays empty and the rest of the panel works as before. The browser
 version shows no routes.
+
+The **Standing data** line under it says what is in: the airports of the
+AIRPORTS layer, the files fetched, the ones waiting and the ones that failed
+(yellow; each is asked again after two minutes). **RELOAD** beside it forgets
+all of it and fetches anew from the internet, past the copies on disk, as the
+map and the table ask: for when airports or routes are missing, or the data
+has been updated within the week.
+The AIRPORTS chip's tooltip says the same in short: how many airports are in,
+or, with none, whether Online lookups is off or the file is still coming.
 
 **A target with a stale position is not drawn at all.** Past the timeout it
 comes off the map — symbol, dots and block together — while staying on the list,
@@ -6947,7 +7012,7 @@ capture is 10 dB above it, no decoder will find anything in it.
 
 ### 3.14 NAVTEX
 
-Choose **NAVTEX** under **MONITOR › Sea**. It is the maritime safety broadcast
+Choose **NAVTEX** under **Utility › Sea**. It is the maritime safety broadcast
 every coast station in the world sends: navigational and meteorological
 warnings, search-and-rescue bulletins, ice reports, pilot notices.
 
@@ -7011,7 +7076,7 @@ tuning instruction for the service says.
 
 ### 3.15 VDL2 (what the aircraft are saying)
 
-Choose **VDL2** under **MONITOR › Aviation**. VHF Data Link Mode 2 is the
+Choose **VDL2** under **Utility › Aviation**. VHF Data Link Mode 2 is the
 datalink airliners and ground stations exchange ACARS over — company messages,
 position reports, weather requests, fuel and arrival figures, and the link
 management that carries them — on fourteen 25 kHz channels between 136.650 and
@@ -7244,7 +7309,7 @@ silent while the others show bursts, what the others are showing is not VDL2.
 
 ### 3.16 AIS (ships on 162 MHz)
 
-Choose **AIS** under **MONITOR › Sea**. The Automatic Identification
+Choose **AIS** under **Utility › Sea**. The Automatic Identification
 System is what every ship of any size transmits about itself — its identity,
 position, course, speed, name, dimensions, draught and where it is going — on
 two 25 kHz channels either side of 162.000 MHz. The panel is a vessel list on
@@ -7389,7 +7454,7 @@ way at both ends agrees with itself.
 
 ### 3.17 AtCHAT NET
 
-Choose **ATCHAT** under **HAM › Talk**. AtCHAT NET is a multi-station keyboard
+Choose **ATCHAT** on the **Keyboard** tab. AtCHAT NET is a multi-station keyboard
 and file mode built out of nostalgia for the old packet-radio net: several
 stations share one channel, chat both openly and directly, and pass files and
 pictures around, all while the net itself works out who is in charge without
@@ -7472,7 +7537,7 @@ never collide.
 
 ACARS (Aircraft Communications Addressing and Reporting System) is the text datalink airliners and ground stations use on VHF airband. Aircraft send position reports, crew requests and company messages; ground stations answer with clearance data, gate assignments and weather. Every exchange is a short burst — a second or two of 2400-baud MSK (tones at 1200 and 2400 Hz) carried as the audio of an AM transmitter.
 
-**Where to listen.** ACARS lives on a handful of airband channels shared with voice. 131.550 MHz is the primary almost everywhere; Europe also works 131.525, 131.725 and 131.825 MHz, and North America 129.125, 130.025, 130.450, 131.125 and 136.700 MHz. Pick **ACARS** under **MONITOR › Aviation** in the Band/Mode popup (or start with `--mode ACARS`) and put the dial on the channel: the mode demodulates the AM carrier itself, so the carrier belongs on the dial exactly as it does for listening to AM voice. The chips in the panel tune straight to those channels. A transceiver driven over CAT is put in AM, whatever the digital modes' sideband setting says.
+**Where to listen.** ACARS lives on a handful of airband channels shared with voice. 131.550 MHz is the primary almost everywhere; Europe also works 131.525, 131.725 and 131.825 MHz, and North America 129.125, 130.025, 130.450, 131.125 and 136.700 MHz. Pick **ACARS** under **Utility › Aviation** in the Band/Mode popup (or start with `--mode ACARS`) and put the dial on the channel: the mode demodulates the AM carrier itself, so the carrier belongs on the dial exactly as it does for listening to AM voice. The chips in the panel tune straight to those channels. A transceiver driven over CAT is put in AM, whatever the digital modes' sideband setting says.
 
 **What you see.** The panel lists messages newest first: the time (UTC), the aircraft registration (`F-GTAE`, `N12345`), the mode character, the two-character label that says what kind of message it is (`H1` to or from the crew, `Q0` a link test, `_d` a general response), the acknowledgement (`NAK` when there is none), the block identifier, and the text. Only messages whose block check matches are listed; a damaged one is counted in the header's **bad** figure instead. The level meter sits beside the counters — a channel with no ACARS traffic shows no messages, but the meter still moves with airband noise, so you know the passband is open.
 
@@ -7486,7 +7551,7 @@ ACARS is also carried over VDL2 on higher frequencies — see [3.15](#315-vdl2-w
 
 HFDL (High Frequency Data Link, ARINC 635) is the datalink airliners use where nothing else reaches: the oceans and the poles. A handful of ground stations spread around the world transmit on assigned shortwave channels between 2.8 and 22 MHz, aircraft answer on the same channel, and the exchange carries squitters, logons, position and performance reports, frequency data, and ACARS messages riding inside it. It is slow — 300 to 1800 bits per second of PSK on a 2.8 kHz single-sideband channel — and it is the only aircraft datalink you can hear from the other side of an ocean.
 
-Choose **HFDL** under **MONITOR › Aviation**, or press the **HFDL** chip in the Display box, beside SKIM. The panel docks under the waterfall: the decode log on the left, an aircraft map on the right, with a draggable divider between them that is remembered with the rest of the layout.
+Choose **HFDL** under **Utility › Aviation**, or press the **HFDL** chip in the Display box, beside SKIM. The panel docks under the waterfall: the decode log on the left, an aircraft map on the right, with a draggable divider between them that is remembered with the rest of the layout.
 
 **A handful of channels at a time, and you choose which.** This is the difference between HFDL and the other aircraft lanes. ADS-B has exactly one frequency and AIS and VDL2 cover all of their channels at once, because theirs sit next to each other. HFDL's do not — they are scattered across the whole shortwave spectrum, a few in each band — so the decoder listens to one lane and the channels in it are yours to pick.
 
@@ -7620,7 +7685,7 @@ It has **not** been watched working against live aircraft traffic. That capture 
 
 ### 3.20 PI4 (Next Generation Beacon)
 
-Choose **PI4** under **HAM › Digi modes**. Like WSPR this is not a QSO mode — a PI4
+Choose **PI4** on the **Weak signal** tab. Like WSPR this is not a QSO mode — a PI4
 transmission carries a callsign (occasionally a status string instead) and
 nothing else — but unlike WSPR it is **receive only** here: this is a decoder
 for the "Next Generation Beacon" propagation-beacon network
@@ -7859,7 +7924,7 @@ handshake and the panel decodes rather than sequences.
 
 ### 3.25 FSK441
 
-Choose **FSK441** under **HAM › Digi modes**. FSK441 is the **original
+Choose **FSK441** on the **Weak signal** tab. FSK441 is the **original
 meteor-scatter mode** — MSK144's older sibling — and it works the same way: the
 signal bounces off the brief ionised trail a meteor leaves about 100 km up,
 which lasts from a few milliseconds to a few hundred. It is the classic way to
@@ -7914,7 +7979,7 @@ the mode has always been.
 > **not yet off the air**. Treat a decode as worth a second look and a first
 > contact as a test.
 
-Choose **JTTY** under **HAM › Talk**. JTTY is the **asynchronous keyboard
+Choose **JTTY** on the **Keyboard** tab. JTTY is the **asynchronous keyboard
 mode** from the WSJT-X 3.2 release: it is worked like RTTY — either side types
 and sends whenever it likes — but carries forward error correction, so a signal
 that would be marginal and error-prone as 45.45-baud RTTY still copies. It is
@@ -7963,7 +8028,7 @@ tune where the station you want says it will be.
 > simulated channels inside sdroxide, but **not yet on the air** from here.
 > Treat a first contact as a test.
 
-**MERCURY** and **DATA2G** under HAM › Data are two open HF **ARQ data
+**MERCURY** and **DATA2G** under Data are two open HF **ARQ data
 modems**: connected-mode links where two stations hand-shake, then trade
 bursts and acknowledgements, with the speed climbing and falling with the path.
 Whatever is sent arrives complete and in order, or the link says it failed —
@@ -8594,7 +8659,7 @@ look like.
 
 ### 5.8 Radiosondes (400–406 MHz)
 
-The **RADIOSONDES** chip under **MONITOR › Probes** in the Band/Mode popup, or
+The **RADIOSONDES** chip under **Utility › Probes** in the Band/Mode popup, or
 the one in the ISM window's header, opens a window of its own
 for the weather balloons launched twice a day from meteorological stations. Each
 carries a radiosonde that sends its GPS position, and often the air temperature,
@@ -10723,7 +10788,19 @@ HF, 6 m and 2 m, so a rig with a VHF section (a SunSDR2 PRO or DX, an MB1) keys
 up on 2 m without a stated TX range; the amateur-band gate keeps you inside your
 region's allocation, and the rig declines anything it cannot do.
 
-> **The SDR software has to be running.** TCI is served by ExpertSDR3 or Thetis,
+**Audio-only TCI servers.** Some radios speak TCI from their own firmware but
+stream no IQ — **OpenX6X00** on a Xiegu X6100 is one. sdroxide notices this
+while connecting (the server ignores the IQ request) and runs the radio on its
+**demodulated receive audio** instead, the way it runs a CAT rig with a sound
+card: the label reads `(audio)` instead of an IQ rate, the panadapter shows the
+audio passband rather than the band, sdroxide adopts whatever frequency the
+radio is on, and the width control, mode and RIT go to the radio's own
+receiver. The *IQ sample rate* setting has no effect on such a server.
+Transmit works as on any TCI rig. Nothing needs switching on — enable TCI in
+the radio's firmware and enter its `address:port` (OpenX6X00 listens on 50001).
+
+> **The SDR software has to be running.** On Expert Electronics rigs and
+> Thetis, TCI is served by ExpertSDR3 or Thetis,
 > not by the radio's own firmware, so sdroxide connects to that program rather
 > than to the transceiver. On a **standalone set — an MB1, a Colibri, any SunSDR
 > with a computer inside it — that program runs on the computer inside the
@@ -17679,7 +17756,7 @@ and not the station's.
 | `radio.json` | JSON | Which radio interface is selected and everything that configures it — the CAT/HPSDR/TCI/SmartSDR/RTL-SDR/rtl_tcp/SpyServer/RX-888/Airspy HF+/SDRplay/PlutoSDR sections, the converter offset and stated tuning ranges, and the radio's sound-card device names. |
 | `digi.json` | JSON | Digital-mode operator settings: your callsign and grid, FT8/FT4/FT2 TX period, auto-sequence and message templates, the transmit-frequency hold (`hold_tx_freq`) and the per-band transmit offsets it pins (`tx_audio_hz`), the per-mode transmit-audio levels (`tx_audio_levels`, with `tx_audio_level_fm` / `tx_audio_level_ssb` as the level a mode with no entry of its own inherits), and the WSPR beacon's duty cycle, power and band-hop list. |
 | `memories.json` | JSON | Saved memory channels. |
-| `bandstacks.json` | JSON | Per-band memory of your last frequency/mode/filter (up to three per band). |
+| `bandstacks.json` | JSON | Per-band memory of your last frequency/mode/filter (up to three per band, plus the last place in each digital mode). |
 | `profiles.json` | JSON | The saved station setups from Settings → Profiles ([6.12](#612-profiles-saved-station-setups)): each one's name, the remembered radio state (the same fields as `session.json`), the digital-mode settings and the band stacks. Shared by every radio of the station. |
 | `bandplan.json` | JSON | The band plan itself, per IARU region: band edges, the CW/data/phone/beacon/all-modes sub-segments, and the PSK and RTTY skimmer windows — all in MHz. Written from the built-in IARU tables on first start and meant to be edited; narrow a band here and the transmit lockout narrows with it. Which region applies is `region` in `config.toml`. **RELOAD BAND PLAN** on the General tab applies an edit without a restart, and deleting the file restores the defaults. See [§6.1](#61-general-station-audio-and-remote-access). |
 | `digi_presets.json` | JSON | The frequencies you have added to the digital modes' own lists yourself, as `mode` / `dial_hz` / `note` — written by the **＋ Save** button in the **⇵** picker ([§3.1](#31-general-considerations)) and readable and editable by hand, which is where a `note` comes from. Belongs to the station, so every radio and every remote client offers the same list. Absent until you save one. |
@@ -18361,6 +18438,16 @@ the full detail.
   audio-band panadapter
   ([§6.2.2](#622-cat-radios-serial-control--usb-audio)). A wrong address is
   silent — frequency stops working along with everything else.
+- **Over the network** (stock firmware 1.1.7 or later, its wfview server on):
+  pick [Icom LAN](#6210-icom-lan-network-radios) with the radio's address and
+  the server's user name and password. It introduces itself as an IC-705.
+  The radio's server stops sending receive audio after anything from a moment
+  to about 40 seconds, and nothing short of a new connection brings it back —
+  its audio capture does not recover from the first overrun on the radio's
+  CPU (issue #904). sdroxide notices two seconds without audio, says
+  *Radio disconnected — reconnecting…* and connects again, so the waterfall
+  and decoders keep going with a gap of a few seconds each time; expect the
+  odd FT8 period to be lost. Over USB the X6100 has none of this.
 
 ### 15.3 Icom over USB (IC-7300 and family)
 

@@ -659,10 +659,10 @@ pub mod transfer;
 /// Under `SDROXIDE_CONFIG_DIR` they go in its `models` folder instead, keeping
 /// a test or a second installation self-contained.
 pub fn model_dir() -> Result<PathBuf, ConfigError> {
-    if let Some(dir) = std::env::var_os("SDROXIDE_CONFIG_DIR") {
-        if !dir.is_empty() {
-            return Ok(PathBuf::from(dir).join("models"));
-        }
+    if let Some(dir) = std::env::var_os("SDROXIDE_CONFIG_DIR")
+        && !dir.is_empty()
+    {
+        return Ok(PathBuf::from(dir).join("models"));
     }
     directories::ProjectDirs::from("org", "sdroxide", "sdroxide")
         .map(|d| d.cache_dir().join("models"))
@@ -1825,7 +1825,8 @@ pub fn save_session(session: &Session) -> Result<(), ConfigError> {
     Store::station().save_session(session)
 }
 
-/// Band-stack registers: up to 3 remembered (freq, mode, filter) per band.
+/// Band-stack registers: up to 3 remembered (freq, mode, filter) per band in
+/// the plain modes, plus the last one in each mode with its own panel.
 pub type BandStacks =
     std::collections::HashMap<sdroxide_types::Band, Vec<sdroxide_types::BandStackEntry>>;
 

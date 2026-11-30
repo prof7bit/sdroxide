@@ -195,6 +195,63 @@ fn span_fraction(
     (lo, lo + span_hz / full_span_hz)
 }
 
+/// How many places a band's stack cycles through in the plain modes.
+const BAND_STACK_DEPTH: usize = 3;
+
+/// Trim a band's stack, newest first, to [`BAND_STACK_DEPTH`] entries in the
+/// plain modes (SSB, CW, AM, FM …), which a band press cycles through in any
+/// mode, and beside them the newest entry of each mode with its own panel,
+/// which is recalled only in that mode. A digital entry used to take one of the
+/// three places, and cycling in SSB or CW then had two (#954).
+fn trim_band_stack(stack: &mut Vec<BandStackEntry>) {
+    let mut plain = 0;
+    let mut panels: Vec<Mode> = Vec::new();
+    stack.retain(|e| {
+        if !e.mode.has_bottom_panel() {
+            plain += 1;
+            plain <= BAND_STACK_DEPTH
+        } else if panels.contains(&e.mode) {
+            false
+        } else {
+            panels.push(e.mode);
+            true
+        }
+    });
+}
+
+/// Store `cur`, where the operator is, into the entry of `stack` in use (the
+/// first one `recallable` picks), and return where it now is.
+///
+/// While the stack has room, the entry as it was recalled stays as well, at the
+/// far end: tuning about a band and pressing its button builds up its three
+/// places, rather than only ever rewriting the one in use, which left a stack
+/// as deep as the number of times the band had been left from somewhere new
+/// (#954). A dial moved onto another entry's leaves one place, not two.
+fn store_in_use(
+    stack: &mut Vec<BandStackEntry>,
+    cur: BandStackEntry,
+    recallable: impl Fn(&BandStackEntry) -> bool,
+) -> usize {
+    let same = |e: &BandStackEntry| (e.freq_hz - cur.freq_hz).abs() < 1.0;
+    match stack.iter().position(&recallable) {
+        Some(i) => {
+            let left = std::mem::replace(&mut stack[i], cur);
+            if !same(&left) {
+                stack.push(left);
+            }
+            let mut k = 0;
+            stack.retain(|e| {
+                let keep = k == i || !same(e);
+                k += 1;
+                keep
+            });
+        }
+        None => stack.insert(0, cur),
+    }
+    trim_band_stack(stack);
+    stack.iter().position(same).unwrap_or(0)
+}
+
 /// The receive panadapter keeps its noise at the brightness a transform of
 /// this many points over the whole front end would give it — the FFT size the
 /// display starts with — however finely it is really resolving. See
@@ -768,13 +825,17 @@ fn ensure_dfnr(slot: &mut Option<Box<DeepFilterNr>>, failed: &mut bool) {
 /// starts fetching (once) and loading the model on a thread of its own, so
 /// the engine thread never waits for it. A build without the `voili` feature
 /// carries nothing here, and every call reports Voili unavailable.
+///
+/// When it fails (no GPU, a download that did not finish, a GPU too slow for
+/// realtime) [`Self::take_failure`] says so once, and the engine moves the
+/// receiver to RNNoise, so the NR picker shows what is really running.
 #[derive(Default)]
 struct VoiliSlot {
     #[cfg(feature = "voili")]
     nr: Option<Box<sdroxide_dsp::VoiliNr>>,
-    /// Said once that it cannot run, so the log is not filled block by block.
+    /// The failure has been handed to the engine, so it is handed over once.
     #[cfg(feature = "voili")]
-    warned: bool,
+    reported: bool,
 }
 
 impl VoiliSlot {
@@ -784,6 +845,17 @@ impl VoiliSlot {
     fn select(&mut self, level: NrLevel, switched: bool) {
         #[cfg(feature = "voili")]
         {
+            // Picked again after it failed (offline, a broken download): start
+            // over, rather than staying on the stand-in until a restart.
+            if switched
+                && self
+                    .nr
+                    .as_ref()
+                    .is_some_and(|nr| matches!(nr.state(), sdroxide_dsp::VoiliState::Fehler(_)))
+            {
+                self.nr = None;
+                self.reported = false;
+            }
             let nr = self
                 .nr
                 .get_or_insert_with(|| Box::new(sdroxide_dsp::VoiliNr::new(voili_model_dir())));
@@ -802,15 +874,9 @@ impl VoiliSlot {
         if let Some(nr) = self.nr.as_mut() {
             match nr.state() {
                 sdroxide_dsp::VoiliState::Bereit => {}
-                sdroxide_dsp::VoiliState::Fehler(e) => {
-                    if !self.warned {
-                        self.warned = true;
-                        warn!("Voice noise reduction (Voili) is unavailable: {e}");
-                    }
-                    return false;
-                }
                 // Fetching or loading: the stand-in runs meanwhile, without
-                // Voili's delay.
+                // Voili's delay. Failed: the same, until the engine has moved
+                // the receiver off Voice ([`Self::take_failure`]).
                 _ => return false,
             }
             nr.set_rate(rate);
@@ -820,15 +886,27 @@ impl VoiliSlot {
         false
     }
 
-    /// Why Voili cannot run on this host, if it cannot; `None` while it is
-    /// fetching or loading, which is not a failure.
+    /// Why it stopped, once per failure; `None` while it is fetching, loading
+    /// or running.
+    fn take_failure(&mut self) -> Option<String> {
+        #[cfg(feature = "voili")]
+        if !self.reported
+            && let Some(sdroxide_dsp::VoiliState::Fehler(e)) = self.nr.as_ref().map(|nr| nr.state())
+        {
+            self.reported = true;
+            warn!("Voice noise reduction (Voili) stopped: {e}");
+            return Some(e);
+        }
+        None
+    }
+
+    /// Why Voice can never run in this build, if it cannot. With the feature
+    /// it is always worth a try: picking it again after a failure starts over
+    /// ([`Self::select`]), and a new failure is reported like the first.
     fn unavailable(&self) -> Option<String> {
         #[cfg(feature = "voili")]
         {
-            match self.nr.as_ref().map(|nr| nr.state()) {
-                Some(sdroxide_dsp::VoiliState::Fehler(e)) => Some(e),
-                _ => None,
-            }
+            None
         }
         #[cfg(not(feature = "voili"))]
         {
@@ -1590,6 +1668,12 @@ struct Pano {
     /// The receiver's passband shape, learned from this panorama's slices
     /// ([`crate::scanner::PassbandShape`]).
     shape: crate::scanner::PassbandShape,
+    /// Doppelblick ([`crate::scanner::doppelblick`]): the centre each bin of
+    /// the sweep under way was seen from; the last plain and shifted sweeps
+    /// with theirs; each bin's log-odds of being real.
+    centers: Vec<f64>,
+    looks: [Option<(Vec<f32>, Vec<f64>)>; 2],
+    odds: Vec<f32>,
 }
 
 struct Scan {
@@ -1601,6 +1685,8 @@ struct Scan {
     /// Hardware centres a range sweep works through, and which one is up.
     slices: Vec<f64>,
     slice: usize,
+    /// A panorama's sweep under way is the shifted twin (Doppelblick).
+    shifted: bool,
     /// Channels a stepped range scan walks, and how far along it is.
     stepped: Vec<f64>,
     step_at: usize,
@@ -5508,6 +5594,7 @@ fn engine_thread(
         // owned actions to avoid borrowing `engine.digi` and `engine` at once.
         engine.poll_digi();
         engine.poll_voice();
+        engine.poll_voili();
         engine.poll_tx_test();
         engine.poll_skimmer();
         engine.poll_ism();
@@ -9457,7 +9544,14 @@ impl Engine {
                 } else if (self.state.center_hz - want).abs() >= 0.5 {
                     // Not `follow_dial`, which moves the front end only once the
                     // dial has left its span. This is a request to move it.
-                    self.retune_for_vfo(dial);
+                    // The window goes where it was sent, so the centre is
+                    // `want` itself, not what `lo_centre_for` would pick to
+                    // keep the dial behind its preselector filter (#310).
+                    if self.can_tune(want) && self.retune_named(want, dial) {
+                        self.good_vfo_hz = dial;
+                    } else {
+                        self.retune_for_vfo(dial);
+                    }
                 }
                 self.update_tuning();
             }
@@ -15318,6 +15412,37 @@ impl Engine {
     /// Drain the picture worker: a normalised upload lands in a slot, a listing
     /// or a fetched file goes straight out, a rejection becomes an operator
     /// notice.
+    /// A Voice NR that stopped (no GPU, a failed download, a GPU too slow for
+    /// realtime) leaves its receiver on RNNoise at the same strength, which is
+    /// what has been running in its place, and says why: the NR picker shows
+    /// the engine that is really running.
+    fn poll_voili(&mut self) {
+        let failed = [
+            (RxId::Main, self.main.as_mut().and_then(|c| c.voili.take_failure())),
+            (RxId::Sub, self.sub.as_mut().and_then(|c| c.voili.take_failure())),
+            (RxId::Main, self.audio_voili.take_failure()),
+        ];
+        let mut changed = false;
+        for (rx, why) in failed {
+            let Some(why) = why else { continue };
+            let level = self.state.rx[rx.index()].noise_reduction;
+            if level.engine() != Some(NrEngine::Voice) {
+                continue;
+            }
+            let fallback = level.with_engine(NrEngine::Rnn);
+            self.state.rx[rx.index()].noise_reduction = fallback;
+            self.remember_mode_setting(rx, |p| p.noise_reduction = Some(fallback));
+            let _ = self.event_tx.send(RadioEvent::Notice(Some(format!(
+                "Voice NR stopped: {why} — using NR {} instead",
+                fallback.label()
+            ))));
+            changed = true;
+        }
+        if changed {
+            let _ = self.event_tx.send(RadioEvent::State(self.state.clone()));
+        }
+    }
+
     fn poll_images(&mut self) {
         use crate::image_store::GalleryEvent;
         for ev in self.gallery.poll() {
@@ -16139,7 +16264,7 @@ impl Engine {
             Some(i) => stack[i] = entry,
             None => {
                 stack.insert(0, entry);
-                stack.truncate(3);
+                trim_band_stack(stack);
             }
         }
     }
@@ -16181,26 +16306,23 @@ impl Engine {
         let recallable = |e: &BandStackEntry| !e.mode.has_bottom_panel() || e.mode == cur_mode;
 
         if band == cur_band {
+            let stack = self.stacks.entry(band).or_default();
             // Pressing the band you are on stores where you are into the entry
             // in use before moving on, as PowerSDR does. Without it, the dial
             // and mode changed since the last press were dropped, and a cycle
             // round the stack came back to the entry as it was recalled (#954).
-            if Band::containing(cur_entry.freq_hz) == band {
-                let stack = self.stacks.entry(band).or_default();
-                match stack.iter().position(&recallable) {
-                    Some(i) => stack[i] = cur_entry,
-                    None => {
-                        stack.insert(0, cur_entry);
-                        stack.truncate(3);
-                    }
-                }
-            }
-            if let Some(stack) = self.stacks.get_mut(&band) {
-                for _ in 1..stack.len() {
-                    stack.rotate_left(1);
-                    if recallable(&stack[0]) {
-                        break;
-                    }
+            let at = if Band::containing(cur_entry.freq_hz) == band {
+                Some(store_in_use(stack, cur_entry, recallable))
+            } else {
+                stack.iter().position(&recallable)
+            };
+            // On to the next entry this mode recalls, counted from the one in
+            // use. Not from the top: an entry left there in a digital mode put
+            // the one in use second, and the press came straight back to it.
+            if let Some(at) = at {
+                let n = stack.len();
+                if let Some(step) = (1..n).find(|s| recallable(&stack[(at + s) % n])) {
+                    stack.rotate_left((at + step) % n);
                 }
             }
         } else {
@@ -16438,6 +16560,7 @@ impl Engine {
             queue: std::collections::VecDeque::new(),
             slices: Vec::new(),
             slice: usize::MAX, // rolls over to 0 on the first refill
+            shifted: false,
             stepped: Vec::new(),
             step_at: usize::MAX, // as `slice` above: the first step lands on 0
             mem_slices: Vec::new(),
@@ -16671,6 +16794,9 @@ impl Engine {
                 sweep_at: now,
                 rows: 0,
                 shape: crate::scanner::PassbandShape::default(),
+                centers: vec![f64::NAN; n],
+                looks: [None, None],
+                odds: vec![0.0; n],
             });
         }
         let (uh, _) = crate::scanner::panorama_geometry(self.scan_cfg.pano_usable);
@@ -16680,6 +16806,7 @@ impl Engine {
         // passband; one slice also has no seams to scallop.
         let flatten =
             self.scan_cfg.pano_flatten && self.scan.as_ref().is_some_and(|sc| sc.slices.len() >= 2);
+        let shifted = self.scan.as_ref().is_some_and(|sc| sc.shifted);
         // The slice before this one in the sweep, whose overlap levels this one.
         let prev = self.scan.as_ref().and_then(|sc| {
             let i = sc.slice.checked_sub(1)?;
@@ -16728,9 +16855,21 @@ impl Engine {
                 uh,
                 offset,
             );
+            crate::scanner::mark_centers(&mut p.centers, lo, hi, center, span, uh);
             if last {
                 let mut row = p.bins.clone();
                 crate::scanner::fill_panorama_gaps(&mut row);
+                // Doppelblick: this sweep is one look; with the other one in,
+                // weigh the pair, then lower what reads as the receiver's own
+                // before the strip and its S/N line see the row.
+                p.looks[usize::from(shifted)] = Some((row.clone(), p.centers.clone()));
+                if let [Some((a, ca)), Some((b, cb))] = &p.looks {
+                    crate::scanner::doppelblick([a, b], [ca, cb], lo, hi, &mut p.odds);
+                    let dropped = crate::scanner::drop_artifacts(&mut row, &p.odds);
+                    if dropped > 0 {
+                        tracing::debug!("panorama doppelblick: {dropped} artifact bins lowered");
+                    }
+                }
                 // Row to row, the pause included: what paces the strip's scale.
                 let took = now.duration_since(p.sweep_at);
                 p.sweep_at = now;
@@ -16871,6 +17010,15 @@ impl Engine {
         // Round again at either end: a scanner runs until it is stopped.
         let before = sc.slice;
         sc.slice = crate::scanner::step_index(sc.slice, sc.slices.len(), sc.back);
+        // A panorama takes every other sweep from half a stride further on.
+        if pano && before != usize::MAX && sc.slice == 0 {
+            sc.shifted = !sc.shifted;
+            let (uh, stride) = crate::scanner::panorama_geometry(pano_usable);
+            let next = crate::scanner::slice_centers_shifted(lo, hi, span, uh, stride, sc.shifted);
+            if !next.is_empty() {
+                sc.slices = next;
+            }
+        }
         let center = sc.slices[sc.slice];
         // A panorama that has just finished a sweep waits out its pause on the
         // first slice of the next one; the very first sweep starts at once.
@@ -21163,7 +21311,7 @@ impl Engine {
         let vfo = dial + self.rig_cw_offset_hz();
         // Asking for a centre the front end is already on costs a skimmer
         // restart and a CAT write for nothing.
-        if (self.state.center_hz - (vfo + self.lo_offset_hz())).abs() >= 0.5 {
+        if (self.state.center_hz - self.lo_centre_for(vfo)).abs() >= 0.5 {
             if self.retune_for_vfo(vfo) {
                 // What a refused tune goes back to is a dial, not a VFO.
                 self.good_vfo_hz = dial;
@@ -21263,7 +21411,14 @@ impl Engine {
         let usable = span * 0.45; // keep VFO out of the outer 5% roll-off
         let vfo = self.state.active_freq_hz();
         let from_lo = (vfo - self.state.center_hz).abs();
-        if from_lo > usable || from_lo < self.lo_guard_hz() {
+        // Tuned across a preselector edge from the LO: the VFO is behind the
+        // other filter now. Only where a retune would actually move the LO, so
+        // a front end with no better place is not asked again on every call.
+        let edges = self.source.preselector_edges();
+        let crossed = !edges.is_empty()
+            && !crate::source::same_preselector(vfo, self.state.center_hz, edges)
+            && (self.lo_centre_for(vfo) - self.state.center_hz).abs() >= 0.5;
+        if from_lo > usable || from_lo < self.lo_guard_hz() || crossed {
             self.retune_for_vfo(vfo);
         } else {
             // In span on the centre the hardware is already on, so this dial is
@@ -21378,18 +21533,30 @@ impl Engine {
     /// the VFO last: a DC spike inside the passband is a poorer receiver, but a
     /// receiver, which "outside the tuning range" is not.
     fn retune_for_vfo(&mut self, vfo_hz: f64) -> bool {
-        let offset = self.lo_offset_hz();
-        let center = [vfo_hz + offset, vfo_hz - offset, vfo_hz]
-            .into_iter()
-            .find(|&c| self.can_tune(c))
-            // Nothing is reachable: ask for the natural place anyway, so the
-            // refusal below reports the range rather than inventing a reason.
-            .unwrap_or(vfo_hz + offset);
+        let center = self.lo_centre_for(vfo_hz);
         if !self.retune_named(center, vfo_hz) {
             return false;
         }
         self.good_vfo_hz = vfo_hz;
         true
+    }
+
+    /// Where the LO goes for `vfo_hz`: the first of
+    /// [`crate::source::lo_centres`] the front end can tune — which keeps the
+    /// LO behind the VFO's preselector filter — or, with none reachable, the
+    /// natural place anyway, so the refusal reports the range rather than
+    /// inventing a reason.
+    fn lo_centre_for(&self, vfo_hz: f64) -> f64 {
+        let offset = self.lo_offset_hz();
+        crate::source::lo_centres(
+            vfo_hz,
+            offset,
+            self.lo_guard_hz(),
+            self.source.preselector_edges(),
+        )
+        .into_iter()
+        .find(|&c| self.can_tune(c))
+        .unwrap_or(vfo_hz + offset)
     }
 
     /// Whether the front end says it can put its LO here. A front end that
@@ -22176,7 +22343,9 @@ mod stereo_tests {
             })
             .collect();
 
-        for level in NrLevel::ALL {
+        // Not Voice: selecting it starts a 233 MB model download into the
+        // user's cache, and until that is in RNNoise runs, which is covered.
+        for level in NrLevel::ALL.into_iter().filter(|l| l.engine() != Some(NrEngine::Voice)) {
             rx.noise_reduction = level;
             for block in iq.chunks(16_384) {
                 let (out, _) = chain.run(block, &rx, false);

@@ -2130,8 +2130,8 @@ topbar-logbook-spots-awards-memories-scanner = Logbook, spots, awards, memories,
 topbar-system = SYSTEM
 topbar-linked = Linked
 topbar-not-linked = Not linked
-topbar-bar-trace = bar / trace
-topbar-needle-bar-trace = needle / bar / trace
+topbar-bar-trace = bar / LEDs / trace
+topbar-needle-bar-trace = needle / bar / LEDs / trace
 topbar-swap-vfos = Swap VFOs
 topbar-copy-b = Copy A to B
 topbar-clip = Clipboard: left fills / right clears
@@ -2447,13 +2447,16 @@ topbar-recent = RECENT
 topbar-recent-empty =
     Fills after 3 s on a place
 topbar-mode = MODE
-# The two halves of DIGITAL in the band/mode menu: modes for working other
-# stations, and services one listens to.
-topbar-ham = HAM
-topbar-monitor = MONITOR
-# Small headings over the groups inside HAM and MONITOR.
-topbar-digi-talk = Talk
-topbar-digi-modes = Digi modes
+topbar-recent-more = { $n } MORE
+topbar-recent-less = LESS
+topbar-mode-tab-voice = Voice
+topbar-mode-tab-broadcast = Broadcast
+topbar-mode-tab-keyboard = Keyboard
+topbar-mode-tab-weak = Weak signal
+topbar-mode-tab-utility = Utility
+topbar-mode-legend-tx = transmits
+topbar-mode-legend-rx = receive only
+# Small headings in the band/mode menu: MODE tabs and the groups inside them.
 topbar-digi-image = Image
 topbar-digi-data = Data
 topbar-digi-aviation = Aviation
@@ -4422,6 +4425,11 @@ adsb-drop-list-after = Drop from list after
 adsb-nothing-heard-all = with nothing heard at all
 adsb-online-lookups = Online lookups
 adsb-online-lookups-hint = routes, airlines, registrations and airports from the internet
+adsb-standing-data = Standing data
+adsb-standing-data-line = { $map } map airports · { $files } files · { $pending } waiting · { $failed } failed
+adsb-standing-data-reload = RELOAD
+adsb-standing-data-reload-tip = Fetch airports, routes, airlines and registrations again from the internet, past the copies on disk
+adsb-standing-data-offline = Online lookups are off
 adsb-trail-length = Trail length
 adsb-points = {" "}points
 adsb-history-dots-behind-each-target = history dots behind each target
@@ -4611,6 +4619,9 @@ adsb-wd-su = Sun
 adsb-chip-airports = AIRPORTS
 adsb-chip-airports-tip = Airports with code, more as you zoom in
   OurAirports, public domain · right-click: source
+adsb-chip-airports-have = { $n } from OurAirports; missing ones: ADS-B SETUP › RELOAD
+adsb-chip-airports-offline = None in yet: ADS-B SETUP › Online lookups
+adsb-chip-airports-loading = Loading from OurAirports; stuck: ADS-B SETUP › RELOAD
 adsb-chip-range = RANGE
 adsb-chip-range-tip = Reception per 5° and 10 km, continuous tracks only (gap ≤ 20 s).
   points of the flight tracks, last 10 min
@@ -6343,7 +6354,7 @@ rifp-encoding-group4 = G4
 rifp-encoding-group3 = G3
 scan-kind-memories = MEM
 scan-kind-range = RANGE
-scan-kind-panorama = PANO
+scan-kind-panorama = BUILD PANO
 scan-resume-carrier = CARRIER
 scan-resume-timed = TIMED
 scan-resume-manual = MANUAL
