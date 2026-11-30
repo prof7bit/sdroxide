@@ -1475,13 +1475,9 @@ they line up:
   visibly. Nothing to switch on, and nothing is given up: the rest of the band
   is still there when you zoom back out.
 
-  Two things worth knowing. The noise floor stays where it is as you zoom.
-  Narrower bins hold less noise, but the receive panadapter takes that out again
-  and draws the floor as an FFT size of 4096 over the whole front end would.
-  What changes instead is that a carrier stands further above the floor the
-  finer it is resolved. Under **PEAK** a small step remains where a column
-  covers many bins, mostly with a large FFT size picked; under **WELCH** the
-  floor stays level. And a fine window takes longer to fill (resolving a
+  Two side effects worth knowing. Narrower bins hold less noise, so the noise
+  floor drops as you zoom in — FIT keeps up with it, and with FIT off you may
+  want to re-set the floor. And a fine window takes longer to fill (resolving a
   hertz needs a second of signal, on any receiver ever built), so a very deep
   zoom scrolls more slowly than a wide one.
 

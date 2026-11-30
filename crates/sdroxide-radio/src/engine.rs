@@ -195,12 +195,6 @@ fn span_fraction(
     (lo, lo + span_hz / full_span_hz)
 }
 
-/// The receive panadapter draws its noise floor as a transform of this many
-/// points over the whole front end would — the FFT size the display starts
-/// with — however finely it is really resolving. See
-/// [`SpectrumAnalyzer::set_noise_ref_hz`].
-const NOISE_REF_FFT: f64 = 4096.0;
-
 /// How many transforms a waterfall row is built from, when there are enough to
 /// choose. More than one so a signal straddling a window boundary is still seen
 /// whole in a neighbouring window, and so the peak hold has something to pick a
@@ -9179,14 +9173,6 @@ impl Engine {
     /// The receiver's panadapter frame — see [`Engine::make_spectrum_frame`].
     fn make_rx_frame(&mut self) -> SpectrumFrame {
         let bins = self.cfg.bins();
-        // One floor for every lane that may draw this frame, so that it stays
-        // put as a zoom moves between them and their resolutions. Not the TX
-        // monitor's: that is a level check on its own scale.
-        let noise_ref = Some(self.analyzer_rate() / NOISE_REF_FFT);
-        std::iter::once(&mut self.analyzer)
-            .chain(self.zoom.as_mut().map(|z| &mut z.analyzer))
-            .chain(self.channel_analyzer.as_mut())
-            .for_each(|a| a.set_noise_ref_hz(noise_ref));
         if self.audio_mode {
             // Zoomed inside the rig's own passband: its audio resolves that
             // window by two orders of magnitude more than its scope can, so it
