@@ -1784,6 +1784,32 @@ use sdroxide_types::{
 /// `pa_enable` on its tail, which changes every state frame, and `Command`
 /// gains a trailing `SetPa`.
 ///
+/// v226: the Microtelecom Perseus backend. [`sdroxide_types::Backend`],
+/// [`sdroxide_types::DeviceProbe`] and [`sdroxide_types::ProbeAnswer`] each
+/// gain a trailing `Perseus` variant, and [`sdroxide_types::RadioConfig`] gains
+/// a `perseus` block (`PerseusConfig`) on its tail, which changes
+/// `ServerMsg::RadioConfig` and `Command::SetRadioConfig`.
+///
+/// v227: HPSDR ATU diagnostics. `AtuState` gains `reg7_supported`,
+/// `reg7_status`, `reg7_fresh` and `command_error`, changing the serialized
+/// `RadioState` layout.
+///
+/// v228: SAM MRC+NR and MRC+MEM. `SamSideband` gains `MrcNr` and `MrcMem`,
+/// `RxState` gains `sam_mem_boost` (the pattern memory's Grad) at its tail and
+/// `Command` gains a trailing `SetSamMemBoost`; `RxState` rides whole inside
+/// `RadioState`, so a v227 peer fails to decode every state.
+///
+/// v229: panorama gain hold and FLAT. `ScannerConfig` gains `pano_hold_gain`
+/// and `pano_flatten` after `pano_pause_s`, which changes
+/// `Command::SetScannerConfig` and `ServerMsg::Scanner`.
+///
+/// v230: each radio chooses whether to follow its own PTT. `CatConfig` gains
+/// `external_ptt` (`ExternalPtt`) on its tail, and `TxState.external_ptt`
+/// reports the radio's own PTT independently of commanded PTT, so native and
+/// remote transmit indicators follow it. `TxState` rides `RadioState` whole and
+/// the radio configuration rides whole in a command and an event, so a v229
+/// peer reads the extra bytes out of step.
+///
 /// 60225: private RADE V2 build on top of upstream's v225. `DigiConfig` gains
 /// `rade_version` on its tail, which changes `Command::SetDigiConfig` and every
 /// `DigiStatus`, and `RadeStatus` gains `mistune` on its tail, so a v225 peer
@@ -1810,8 +1836,12 @@ use sdroxide_types::{
 ///
 /// 65225: that pull request merged here ahead of upstream, on the same v225
 /// base.
-pub const PROTO_VERSION: u16 = 65_225;
-const VERSION_BYTE: u8 = 0x12;
+///
+/// 65230: upstream merged up to its v230, with everything above on top of it.
+/// Upstream's v226 is the Perseus backend, not Voice; the pull request will
+/// take a later number when it lands.
+pub const PROTO_VERSION: u16 = 65_230;
+const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProtoError {
@@ -2394,6 +2424,18 @@ pub fn decode<'a, T: Deserialize<'a>>(bytes: &'a [u8]) -> Result<T, ProtoError> 
 mod tests {
     use super::*;
     use sdroxide_types::ImageSlotInfo;
+
+    #[test]
+    fn external_ptt_status_roundtrips_independently_of_commanded_ptt() {
+        let mut state = RadioState::default();
+        state.tx.external_ptt = true;
+        let message = ServerMsg::State(state);
+        let decoded: ServerMsg = decode(&encode(&message).unwrap()).unwrap();
+        assert_eq!(decoded, message);
+        let ServerMsg::State(state) = decoded else { panic!("expected radio state") };
+        assert!(state.tx.ptt_on());
+        assert!(!state.tx.ptt);
+    }
 
     #[test]
     fn roundtrip_client_and_server_msgs() {
@@ -3419,6 +3461,7 @@ mod tests {
                 password: "pässwörd".into(),
                 ..IcomNetConfig::default()
             }))),
+            DeviceProbe::Perseus,
         ];
         for a in asks {
             let m = ClientMsg::Probe(a);
@@ -3435,6 +3478,7 @@ mod tests {
             ProbeAnswer::Test(TestKind::Pluto, Ok("AD9364, 70 MHz – 6 GHz".into())),
             ProbeAnswer::Test(TestKind::Tci, Err("connection refused".into())),
             ProbeAnswer::Unsupported,
+            ProbeAnswer::Perseus(vec![sdroxide_types::PerseusDevice { index: 0 }]),
         ];
         for a in answers {
             let m = ServerMsg::ProbeAnswer(Box::new(a));

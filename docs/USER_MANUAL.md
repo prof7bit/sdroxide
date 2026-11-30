@@ -154,7 +154,7 @@ or connects to a remote sdroxide server.
   SDRs, a TCI server (ExpertSDR3/Thetis), a SmartSDR radio (FlexRadio
   FLEX-6000/8000), RTL-SDR, RX-888, Airspy HF+ and SDRplay RSP receivers over
   USB, an Airspy R2 or Mini over USB, a HydraSDR RFOne over USB, a RigExpert
-  Fobos SDR over USB, a HackRF
+  Fobos SDR over USB, a Microtelecom Perseus over USB, a HackRF
   transceiver over USB, an RTL-SDR
   published over the network by
   `rtl_tcp`, a PlutoSDR, a CAT-controlled radio with audio over a USB sound
@@ -245,7 +245,7 @@ box over the window. Type a few letters and press Enter:
 - a **mode** or a **band** — `ft8`, `cw`, `40m` — switches to it;
 - a **window** — `log`, `spots`, `scan`, `awards`, `manual` — opens it (or closes
   it, if it is open);
-- a **settings page** — `uploads`, `controls`, `t/r` — opens Settings on that
+- a **settings page** — `uploads`, `controls` — opens Settings on that
   page;
 - a **switch** — `mute`, `notch`, `split`, `peak` — flips it: every action the
   Controls tab can bind a key to is here under the same name;
@@ -387,7 +387,10 @@ popup with three rows:
 
 - **BAND:** `160M 80M 60M 40M 30M 20M 17M 15M 12M 10M 6M 4M 2M 1.25M 70CM 33CM
   23CM 13CM 9CM 6CM GEN`. Each
-  band remembers your last frequency, mode, and filter. A digital mode is the
+  band remembers your last frequency, mode, and filter — up to three of them,
+  a stack. Pressing the button of the band you are already on stores where you
+  are into the entry you are on and steps to the next one, so a few presses go
+  round the stack and come back to exactly where you left. A digital mode is the
   exception: a band left in FT8, WSPR or another mode with its own panel comes
   back in that mode only while you are in it. From SSB, AM or FM a band button
   passes those entries over and lands on its last SSB, CW, AM or FM entry, or on its
@@ -718,12 +721,15 @@ menu. Ordinary dragging and keyboard adjustment still work.
   programme are exactly what it cancels, so it took the station away with the
   whistle (issue #434).
 - **NR** — noise reduction on the audio, with six selectable engines. The button
-  always reads just `NR` and lights when noise reduction is in circuit, or the
-  **SK** or **HUM** filter from its picker — that is
-  all it tells you, and it never changes width under the buttons beside it. Click
-  it for a picker with an **Engine** row and a **Strength** row, which is where
-  you both read back what is running and change it, so any setting is two clicks
-  away; hovering the button names it too. A keyboard or MIDI binding cycles the
+  always reads just `NR` and lights when anything in its picker works on the
+  audio — an engine, **HUM** or **SK**, **DECRACKLE** in NFM, **MRC** in SAM — that
+  is all it tells you, and it never changes width under the buttons beside it.
+  Click it for a picker with an **Engine** row and a **Strength** row, which is
+  where you both read back what is running and change it, so any setting is two
+  clicks away; hovering the button names it too. Switching NR back on — an
+  engine or a strength picked from Off — returns to the engine and strength
+  that ran last, remembered across restarts; with none yet it starts at the
+  least, **Low**. A keyboard or MIDI binding cycles the
   *strength* within whichever engine is selected — Off → Low → Med → High → Off —
   and never changes the engine underneath you.
   - **RNN** — a neural **RNNoise** denoiser. Trained on speech, it recognises the
@@ -789,42 +795,21 @@ menu. Ordinary dragging and keyboard adjustment still work.
     under a decibel; music loses its bass, which is the price on broadcast. It
     works on mono audio and runs ahead of the AGC, so the gain follows the
     programme rather than the hum under it.
-  - **SK**, the **SK post-filter** — a row of its own, with a reset that puts τ,
-    open, close, width and place back to where they start, and four presets
-    **1 2 3 4** after it: a click loads one, a right-click stores the row as it
-    is set now, and the one that matches lights up. Preset 1 starts as
-    τ 0.2 s · open 0.056 s · close 0.1 s · ±6 · after NR, which with NR2 at
-    Med sounds best in SAM; preset 2 as τ 0.05 s · open 0.1 s · close 0.25 s
-    · ±6 · after NR, for DFNR at Low; preset 3 as τ 0.5 s · open 0.01 s ·
-    close 0.18 s · ±5 · after NR, for the spectral NR at Low in SSB; preset 4
-    as τ 0.1 s · open 0.05 s · close 0.25 s · ±5 · after NR, for RNN at Low in
-    SSB. It is called a post-filter because it sounds best behind an NR engine,
-    lifting the formants the engine found; on its own it does little. The
-    filter itself is a
-    filter curve the signal cuts for itself, from the same spectral
-    kurtosis the panadapter's SK guide shows: per FFT bin, steady Gaussian noise
-    reads about 1 and is pulled down by up to 20 dB, while what comes and goes
-    — speech — reads far higher and is passed. While it runs, a field beside
-    it sets the time constant **tau** (0.05–10 s, 0.1 s to start with): a long
-    one lets the curve settle into the shape of the channel and cut the stretch
-    of the passband that only carries noise; a short one makes it open and
-    close with the syllables as well, deepening the pauses at some cost to the
-    speech. Two more fields set how fast a bin **opens** when speech arrives
-    in it (0.01 s to start with) and how fast it **closes** afterwards (1 s):
-    with a long close time each syllable leaves a tail in the bins it used,
-    heard as a cave around the voice; a short one ends it. **Width** smooths
-    the curve over that many bins either side (±1 to start with, a bin being
-    about 47 Hz): narrow, the open peaks act as resonators the noise rings,
-    heard as a robotic voice; wider takes them out at the price of a coarser
-    curve. It delays the audio by about 21 ms and runs behind the NR engine
-    (**after NR**, on to start with), where it takes what RNN or DFNR left and
-    lifts the formants they found; with after NR off it runs ahead of HUM and
-    the AGC. The place matters even with no NR engine chosen: after NR is
-    also after the AGC. The filter only takes level away, so ahead of the AGC
-    the AGC puts it back, and behind it nothing does — the result can be
-    quiet. The **+dB** field beside after NR lifts it again, 0 to 18 dB
-    (+5 dB to start with), softly limited so a peak stays under full scale; it
-    greys out with after NR off, where the AGC does that job.
+  - **SK**, the **SK post-filter** — one switch beside **HUM**, with one
+    recipe: τ 0.10 s, open 0.010 s, close 0.11 s, width ±3, behind NR,
+    +6 dB. It is called a post-filter because it sounds best behind an NR
+    engine, lifting the formants the engine found; on its own it does little.
+    The filter is a filter curve the signal cuts for itself, from the same
+    spectral kurtosis the panadapter's SK guide shows: per FFT bin, steady
+    Gaussian noise reads about 1 and is pulled down by up to 20 dB, while
+    what comes and goes — speech — reads far higher and is passed. The short
+    time constant lets the curve open and close with the syllables; a bin
+    opens within 10 ms of speech arriving in it and closes 0.11 s after,
+    short enough that a syllable leaves no tail; the curve is smoothed over
+    ±3 bins (a bin is about 47 Hz) so its open peaks do not ring. It delays
+    the audio by about 21 ms and runs behind the NR engine and so behind the
+    AGC: the filter only takes level away and nothing there puts it back, so
+    its output is lifted by 6 dB, softly limited under full scale.
   - **FM-DECRACKLE** (NFM only, greyed out in other modes) — a row of its own
     for the crackle of a weak FM signal. Below the FM threshold the noise now
     and then swings the received phase a whole turn round, and a plain
@@ -839,27 +824,34 @@ menu. Ordinary dragging and keyboard adjustment still work.
     slider is the **sensitivity**, 0.1 to 0.6: how deep the magnitude must dip,
     as a share of its mean, for a jump to count as a slip; 0.2 is the start,
     higher repairs more. All three are remembered for NFM.
-  - **SAM** (SAM only, greyed out in other modes) — a row of its own that
-    picks what the synchronous detector hears after it has locked the
-    carrier. **DSB** is plain SAM, both sidebands with equal weight.
-    **MRC** (the start) works against the fading of a skywave AM station
-    and is usually the best choice there.
+  - **SAM** (SAM only, greyed out in other modes) — a row of its own with
+    one switch, **MRC**, and one rail, **Grad**. With MRC off the detector
+    is classic SAM, both sidebands with equal weight. MRC works against the
+    fading of a skywave AM station.
     Two paths a millisecond apart turn the channel into a comb of notches
     that drifts across the signal: a notch on the carrier makes plain AM
     distort, and a notch on one sideband takes out that audio frequency on
     that side only. MRC combines the upper and lower sideband frequency by
     frequency, each in proportion to how well it came through
-    (maximal-ratio combining), so where one sideband is in a notch the other
-    carries that frequency; on a channel without fading it sounds exactly
-    like DSB. Beside it, **0.2 s**, **0.5 s** and **1 s** set how long MRC
-    averages each sideband's quality: 0.2 s (the start) follows fast fading,
-    longer is steadier. **USB** and **LSB** take one sideband
-    alone, at the same level, for a neighbour that sits on the other side
-    of the carrier. In MRC, USB and LSB the carrier loop also steers in
-    proportion to the carrier's level, so it stays on frequency while the
-    carrier is faded instead of wandering off with the noise and having to
-    pull in again; these three delay the audio by about 27 ms. The choice is
-    remembered for SAM.
+    (maximal-ratio combining, averaged over 0.2 s), so where one sideband is
+    in a notch the other carries that frequency; on a channel without
+    fading it sounds like classic SAM. It measures the noise of each
+    sideband separately, so a neighbour that splashes into one side is
+    weighted out instead of steering the combination (for the first three
+    seconds after switching it assumes both sides equally noisy), and takes
+    that noise out of the combined sidebands. Because the noise is measured
+    rather than guessed from pauses, this works on music, which has none.
+    The carrier loop steers in proportion to the carrier's level, so it
+    stays on frequency while the carrier is faded. MRC delays the audio by
+    about 27 ms.
+    **Grad** (0–1) adds a pattern memory for music: where both sidebands
+    fade at once, the gap is filled from moments of the last few seconds
+    that sounded alike, or with what followed a similar moment a beat or so
+    earlier. A fill dies away like a reverberation and never holds more
+    energy than the sound before the gap. At 0 the memory is off and MRC
+    runs without it; above 0 it adds half a second of delay. Speech has no
+    repetitions to draw on and is spared on its own. MRC is remembered for
+    SAM; Grad is not.
 
 - **BIN** (CW and SSB) — **binaural** audio: the receive passband spread across
   the two ears, so that a signal's *pitch* becomes a *direction*. Whatever sits
@@ -7518,7 +7510,7 @@ Changing the channel moves the dial with it, so the panadapter shows the signal 
 
 **The right band for the time of day.** This is ordinary shortwave propagation and it matters more than anything in the panel. The higher channels — 17 and 21 MHz — are daytime paths; 5, 6 and 8 MHz are the night ones; 11 and 13 MHz work around the changes. A channel that is dead is usually dead because the band is closed, not because the decoder is failing.
 
-**AUTO does that choosing for you.** Every ground station sends a squitter on each of its channels about every 32 seconds, so an open band announces itself within a minute. With **AUTO** on, the decoder stays where it is as long as a station has been heard on one of its channels in the last two minutes; when none has been heard for a minute and forty seconds — about three squitter periods, so one lost to fading does not move it — it moves to the next band, taking *every* channel of that band that fits one lane at once (see *several channels* above), the one most stations share on the dial. Which band comes next: by the sun at your grid square (the digital-mode setup's locator; UTC without one), the higher bands by day, the lower ones by night and the middle around dawn and dusk — and before all of them, a band where some station's latest squitter says it is working a channel. A line under the chips says what it is doing: *13 MHz is open — Shannon heard 20 s ago* in green, or *listening on 8 MHz; the next band in 40 s* in yellow. It moves the dial, so on a radio whose tuning is shared with other listening, leave it off.
+**AUTO does that choosing for you.** Every ground station sends a squitter on each of its channels about every 32 seconds, so an open band announces itself within a minute. With **AUTO** on, the decoder stays where it is as long as a station has been heard on one of its channels in the last two minutes; when none has been heard for a minute and forty seconds — about three squitter periods, so one lost to fading does not move it — it moves to the next band, taking *every* channel of that band that fits one lane at once (see *several channels* above), the one most stations share on the dial. Which band comes next: by the sun at your grid square (the digital-mode setup's locator; UTC without one), the higher bands by day, the lower ones by night and the middle around dawn and dusk — and before all of them, a band where some station's latest squitter says it is working a channel. A line under the chips says what it is doing: *13 MHz is open — Shannon heard 20 s ago* in green, or *listening on 8 MHz; the next band in 40 s* in yellow. It moves the dial, so on a radio whose tuning is shared with other listening, leave it off. It moves the dial only while the receiver is in HFDL: switch to another mode and it stops, leaving that mode's dial where you put it, and when you come back to HFDL it starts again with a fresh wait on the band it finds.
 
 #### What you see
 
@@ -8689,7 +8681,7 @@ window opens the same dialog on its Spots tab). Fifteen tabs run across the top:
 | **Winlink** | The radio-email account, and whether it forwards over the internet or on the air. [6.8](#68-winlink-radio-email-account) |
 | **Servers** | Hamlib rigctld, the built-in TCI server, and the WSJT-X UDP broadcast. [6.9](#69-servers-letting-other-programs-drive-the-radio) |
 | **Amplifier** | A HobbyPCB Hardrock on its USB serial port: model, port, baud rate, and whether it follows the radio's band. [2.23](#223-hardrock-amplifier) |
-| **T/R switch** | The relay that grounds the SDR's antenna while the station transmits, and the sequencer around it. [6.11](#611-tr-switch-protecting-the-receiver-on-transmit) |
+| **T/R switch** | (Now at the bottom of the **Radio** tab.) The relay that grounds the SDR's antenna while the station transmits, and the sequencer around it. [6.11](#611-tr-switch-protecting-the-receiver-on-transmit) |
 | **Remote** | The address of an sdroxide server elsewhere, and the button that connects to it. [8.2](#82-connect-a-native-remote-client) |
 | **TLE** | Satellites to track beyond the amateur set, and their frequencies. [6.10](#610-tle-satellites-and-their-frequencies) |
 | **Profiles** | Named snapshots of how the station is set up, put back on in one click. [6.12](#612-profiles-saved-station-setups) |
@@ -8713,7 +8705,7 @@ They live on the machine the radio engine runs on, and the engine tells every
 client what they say — so the **Radio**, **Spots**, **FreeDV**, **Uploads**,
 **Winlink**, **Servers**, **TLE** and **Profiles** tabs show, and change, the real thing
 whether you are at the shack machine, on a native remote client or in a browser tab. The **T/R switch**
-tab is the same kind of thing — the relay is bolted to the antenna, not to your
+(at the bottom of the Radio tab) is the same kind of thing — the relay is bolted to the antenna, not to your
 desk — with one difference worth knowing before you use it from away: its
 **TEST** buttons operate real hardware in a room you are not in. (The Radio tab
 keeps back the parts that are about a *machine* rather than about the radio:
@@ -9064,6 +9056,8 @@ radio. Everything below the selector changes to match the choice:
   tuned entirely in software. Both HF ports at once are combined by the same
   adaptive filter the RSPduo and LimeSDR use.
   See [6.2.20](#6220-rigexpert-fobos-sdr-usb).
+- **Microtelecom Perseus (USB)** — a Perseus HF receiver, through Microtelecom's
+  own libperseus-sdr. See [6.2.22](#6222-microtelecom-perseus-usb).
 - **USB audio radio (sound card)** — a radio with no control port: a handheld,
   a walkie, a USB dongle rig. Its audio comes in on one sound card, transmit
   audio goes out on another, and the radio keys itself on VOX. See
@@ -10511,7 +10505,7 @@ involved:
   general-purpose outputs, and operators also use them for amplifier PTT,
   antenna relays and transverter switching; driving them from band data would
   start operating whatever is wired there. (If what you want is an antenna relay
-  that follows *transmit* rather than the band, that is the **T/R switch** tab —
+  that follows *transmit* rather than the band, that is the **T/R switch** section of the **Radio** tab —
   see [6.11](#611-tr-switch-protecting-the-receiver-on-transmit) — which drives
   one over USB and sequences an amplifier with it.) There are three ways to
   drive them:
@@ -11483,11 +11477,20 @@ unplug the receiver and plug it back in.
   the way SDRuno runs an RSP; a wider sample rate runs at zero IF, the only
   arrangement that reaches it, and keeps its span. At a low IF the IF
   bandwidth list offers no filter wider than 1.536 MHz. The same switch sits
-  in the RX box as the **ZERO IF / LOW IF** chip beside **DEC**, named as it
-  stands; a click switches, saves and reopens the radio, and from a rate
-  wider than 2 Msps it goes to 2 Msps at the low IF. An RSPduo running both
-  tuners is at a low IF anyway, and the chip shows LOW IF greyed. Takes
-  effect on **Apply / reconnect**.
+  in the RX box as the **IF** chip beside **DEC**, named by the IF itself:
+  **IF 1.62M** lit while the tuner runs at the low IF, **IF 0** dark at zero
+  IF (direct conversion). A click switches, saves and reopens the radio.
+  From a rate wider than 2 Msps it goes to 2 Msps at the low IF and
+  remembers the wide rate; the click back to **IF 0** returns to it. An
+  RSPduo running both tuners is at the low IF anyway, and the chip shows
+  IF 1.62M greyed. Takes effect on **Apply / reconnect**.
+- **SR chip** — the sample rate, on the RX box beside the IF chip, as SDRuno
+  keeps SR on its main panel: **SR 2M**, **SR 8M** … Click for the next wider
+  rate, right-click for the next narrower; either saves it and reopens the
+  radio. The ladder is the one above (the shorter one with both RSPduo
+  tuners). Past 2 Msps the tuner runs at IF 0 and the IF chip goes dark by
+  itself; back at 2 Msps or below the low IF returns if **Low IF** is on. An
+  IF bandwidth set wider than the new rate goes back to *Auto*.
 - **AGC** — the RSP's own hardware IF-gain loop, run by the service at 5, 50
   or 100 Hz, with an adjustable **set point** in dBFS. *Off* hands the IF gain
   slider back to you — the setting for measurement and weak-signal digital
@@ -11658,7 +11661,8 @@ device, because the API fixes the mode when the RSPduo is selected.
 
 **The three you use while listening are on the main window.** With a filter
 running, the strip grows a **DIV** box (a **DIV** menu on a narrow window):
-the mode — **CANCEL** or **COMBINE**, click to swap — **HOLD**, **RESTART**,
+the mode — **CANCEL** or **COMBINE**, click to swap, lit in both because
+either is the filter at work — **HOLD**, **RESTART**,
 and the adaptation rail. That is the whole workflow with the waterfall in front
 of you: adaptation to the right, watch the noise drop away, **HOLD**. What stays
 in the settings dialog is what you set once — the filter length, and the second
@@ -11818,6 +11822,27 @@ If the receiver is unplugged, sdroxide notices within a few seconds and
 reconnects by itself when you plug it back in — no need to press Apply.
 
 #### 6.2.10 Icom LAN (network radios)
+
+**Local microphone PTT.** sdroxide reads the radio's CI-V `1C 00` transmit state
+every 200 ms over the network, including on the IC-705. A microphone, foot switch,
+VOX, or keyer transmission is reported to the engine and any configured T/R relay,
+without sending a PTT command back to the radio. In USB, LSB, AM, and FM voice
+modes, local PTT also feeds computer microphone audio when the radio's **DATA-OFF
+MOD input is LAN**. With the radio microphone selected it only observes the over.
+The input is read back periodically, so changing it on the radio stops or starts
+the host voice feed without changing PTT ownership. If **Set modulation input to
+LAN on connect** is off, sdroxide leaves the operator's choice untouched.
+Digital bursts and CW are not started by this local voice-PTT path. The meter
+follows the over and the scope watchdog waits until receive resumes.
+The PTT indicator and radio-tab TX badge light for detected local PTT on native
+and remote screens, and go idle on release. This indication does not transfer
+key/unkey control from the radio to sdroxide.
+Replies around sdroxide's own PTT commands are suppressed to avoid false local
+key-downs. If transmit-state replies stop for two seconds, sdroxide logs a warning
+and clears the observed state, matching serial CAT behavior.
+Detection takes a poll interval plus network latency: it cannot protect the SDR
+before RF starts. Use hardware RF protection or a wired transmit sense input
+where that timing is critical.
 
 The **Icom LAN (network)** interface drives an Icom over the Ethernet or WiFi
 port on the radio itself, using the same IP-remote protocol Icom's own RS-BA1
@@ -13700,6 +13725,55 @@ There is no S-meter reading, SWR or power readback: the radio has nothing to
 report them on. If the capture card drops audio because the machine is not
 emptying it fast enough, the log says how much was lost.
 
+#### 6.2.22 Microtelecom Perseus (USB)
+
+A **Perseus**, the 14-bit direct-sampling HF receiver with its own 24-bit I/Q
+stream, driven through Microtelecom's **libperseus-sdr**. Receive only: the
+Perseus has no transmitter, so every transmit control answers "not transmit
+capable". Ported from the Brown fork, where it was verified against a real
+receiver (sdroxide-brown issue #757).
+
+**The library is found at runtime, not linked** — the same arrangement as
+libfobos, the SDRplay API and LimeSuite. libperseus-sdr is LGPL-2.1-or-later;
+nobody needs it to build sdroxide, and a machine without it lists no receivers.
+Build and install it from
+[github.com/Microtelecom/libperseus-sdr](https://github.com/Microtelecom/libperseus-sdr):
+
+```sh
+# Debian / Ubuntu
+sudo apt-get install libusb-1.0-0-dev
+git clone https://github.com/Microtelecom/libperseus-sdr
+cd libperseus-sdr && ./bootstrap.sh && ./configure && make && sudo make install
+sudo ldconfig
+```
+
+On Linux the receiver also needs the udev rule in
+`packaging/linux/60-sdroxide-perseus.rules` (the `.deb` installs it). It carries
+both of the receiver's USB ids: a unit with a blank EEPROM shows up as one, and
+the library programs it into the other.
+
+In Settings → Radio choose **Microtelecom Perseus (USB)**, then:
+
+- **Receiver** — which unit, by the order the library enumerates them
+  (`Perseus SDR #1`, …). A Perseus reports no serial number until it is opened,
+  and opening one downloads its firmware, so the list is by ordinal; the serial
+  shows in the stream label once it runs. **Rescan** asks again. While a
+  receiver is streaming the list is answered from the last count, because
+  re-enumerating the bus under a running stream crashes the library.
+- **Sample rate** — from the firmware images the installed library carries. It
+  is settled when the receiver is opened (the library reprograms the FPGA for
+  it), so changing it reopens the radio. Changing the receiver does too.
+- **Attenuator** — the four-position switch: 0, 10, 20 or 30 dB.
+- **Preselector** — the receiver's band filter. It is usable only above
+  **1.5 MHz**; below that sdroxide switches it out by itself, because in circuit
+  down there it removes the signal rather than the broadcast band, and puts it
+  back when the dial returns above 1.5 MHz.
+- **Dither** — hardware dithering in the ADC. Off by default.
+- **Preamp** — the ADC's preamplifier, about 10 dB. Off by default.
+
+The attenuator, preselector, dither and preamp all apply immediately while the
+receiver plays; only the receiver and the sample rate reopen it.
+
 ### 6.3 UI: display preferences and voice announcements
 
 ![The UI tab: frame rate, scroll/spectrum speed, palette, and spectrum background](images/settings-ui.jpg)
@@ -13795,6 +13869,9 @@ spoken announcements below them under `[speech]`:
   (the **FFT** chip, [2.8](#28-the-display-and-fft-controls)) is the other half
   of that, and the two are worth setting together — which is why the same
   switch is also in the FFT popup, as **INTERPOLATE** beside the FFT sizes.
+- **Waterfall times** — on by default. The UTC time is written down the left
+  of the waterfall beside its faint time gridlines. Untick **UTC labels down the
+  left** to drop the labels; the gridlines stay and still mark the round times.
 - **Clock** — on by default. A wall clock at the panadapter's top-right shows
   UTC and your local time (`13:08:42 UTC · 14:08 local`; just UTC when you are
   on UTC). It steps aside while the pointer is near it.
@@ -15179,9 +15256,38 @@ a hundred watts of it.
 
 The usual answer is a relay: a coax relay that disconnects the SDR and grounds
 its input, an outboard T/R switch, or the receive-antenna port on an amplifier.
-This tab drives one — and sequences an amplifier or a second relay with it — so
+This section drives one — and sequences an amplifier or a second relay with it — so
 the contacts always close *before* your transmitter comes up and open *after* it
 has stopped.
+
+**Where it is.** The T/R switch is no longer a tab of its own. It is at the
+bottom of **Settings → Radio**, under the radio's own Apply & reconnect button,
+and it has its own **Apply** button. It belongs to the radio whose Radio tab you
+are looking at.
+
+**A radio owns its T/R resources.** Each radio has its own T/R switch — its
+hardware, contacts, sequencer timings, band table and sense input — saved with
+that radio. Whatever the switch uses is *owned* by one radio at a time: a
+serial port (relay board or RTS/DTR line), an HID relay board, a CM108/CM119
+pin, or a Linux GPIO line (GPIO is claimed line by line, so two radios can each
+have their own pins on one header). Another radio cannot take a resource that
+a radio already owns:
+
+- If the resource is free, or is already yours, it is claimed when you press
+  **Apply** and the status line shows it in **green**, for example
+  `● COM7 — owned by this radio — receiving`.
+- If another radio already owns it, the claim is refused and the status line
+  says so in **red**: `this hardware (serial port, HID board, GPIO line or CM108
+  pin) is already assigned to another radio ("Name", radio id N); each can belong to only
+  one radio`, naming the radio that owns it. Nothing is switched. Free it on the radio that owns it (set that
+  radio's hardware to *Off* or choose another resource and Apply), then Apply
+  here.
+
+The claim is let go when the owning radio is reconfigured, pointed at other
+hardware, or closed. An **External command** is not claimed, because the program
+it runs is yours to arbitrate. The transmit-sense input rides on the same
+adapter as the switch, so it is owned by the same radio, and it is ignored when
+that radio's *External PTT* is set to **Disable**.
 
 Read [6.11.5](#6115-what-this-cannot-do) before relying on this feature.
 
@@ -15293,9 +15399,14 @@ the meter switches to transmit, and the interlock that stops sdroxide keying on
 top of you starts working, at the same speed.
 
 Most opto-isolated interfaces pull the line *down* when the rig keys, so leave
-**Transmitting is a high line** off unless yours does the opposite. On a station
-with more than one radio, **Belongs to radio** says which tab the sensed
-transceiver is.
+**Transmitting is a high line** off unless yours does the opposite. The sense
+input always belongs to the radio whose tab the switch is set up on.
+
+**Upgrading a multi-radio station:** before switches were per radio, one switch
+served every tab and its sense input named the tab of the transceiver it was
+wired to. That switch now belongs to the first radio. If it was wired to another
+tab's transceiver, a notice says so at start-up: set the switch up again on that
+radio's **Settings → Radio** tab and turn it off on the first one.
 
 #### 6.11.4 Wire it so that a dead relay is the safe one
 
@@ -15342,6 +15453,12 @@ J16 open-collector outputs; see [6.2.3](#623-hpsdr-network-radios).
   replug. `cargo run -p sdroxide-relay --example relay -- --list --all` prints
   every HID device the machine can see, which separates "not permitted" from
   "not recognised".
+  Discovery includes both standard `USBRelay` boards (`16c0:05df`) and Noyito
+  modules (`5131:2007`); the latter do not need a `USBRelay` product string.
+  Noyito switching and read-back still need hardware verification.
+  The permission rule must cover the HID node, not just the USB bus node.
+  Linux `/dev/hidraw*` numbers can change after reconnecting or rebooting:
+  reselect the relay rather than retaining a path now assigned to another device.
 - **A CM108 card that is listed and does nothing.** Several clones carry a
   genuine C-Media id and ignore the GPIO report entirely. Nothing but listening
   for the click tells them apart.
@@ -17593,7 +17710,7 @@ and not the station's.
 | `input.json` | JSON | Control inputs: keyboard bindings, panadapter mouse behaviour, mouse-button bindings, and the MIDI controller mapping. Belongs to the machine running the user interface, not the engine. |
 | `remote_login.json` | JSON | A sign-in to *somebody else's* server that you asked this client to remember ([§8.3](#83-sign-in-who-may-operate-the-station)). Written only when the **Remember on this device** box is ticked, holds the password in plaintext, and deleted when you untick it or the server refuses it. Belongs to the user interface, like `input.json`; the browser client keeps the same thing in local storage instead. |
 | `satellites.json` | JSON | Satellite additions for the 3D tracker: subscribed element-set listings, element sets pasted in by hand, and frequency entries that override the built-in table. Belongs to the engine, like `net.json`: the listings are fetched and cached where the radio is, so remote and browser clients track the same satellites. |
-| `relay.json` | JSON | The station's external transmit/receive switch ([§6.11](#611-tr-switch-protecting-the-receiver-on-transmit)): which relay board or contact closure, the contact table, the sequencer's lead and hold times, what to do if it stops answering, and the transmit sense input. Belongs to the engine — the relay is bolted to the antenna — so remote and browser clients set up the real one. |
+| `relay.json` | JSON | Per radio (`radio-N/relay.json`; the first radio's is at the root): that radio's external transmit/receive switch ([§6.11](#611-tr-switch-protecting-the-receiver-on-transmit)): which relay board or contact closure, the contact table, the sequencer's lead and hold times, what to do if it stops answering, and the transmit sense input. Belongs to the engine — the relay is bolted to the antenna — so remote and browser clients set up the real one. |
 | `broadcast_stations.json` | JSON | *Your own* broadcast stations and corrections, merged over the downloaded schedule ([§10.6](#106-broadcast-stations-on-longwave-and-shortwave)). Never written by sdroxide, and absent until you create it. |
 | `broadcast/` | CSV | The broadcasting season's schedule as downloaded from eibispace.de, one file per season. Managed by sdroxide: refetched when the season changes, and safe to delete. |
 | `sstv_messages.json` | JSON | The overlay message stored for each of the ten SSTV transmit slots. |
@@ -17902,8 +18019,8 @@ the GPIO report entirely; nothing but listening for the click separates those.
 **Every transmit is refused, saying the T/R switch is not answering.**
 That is the switch's fail-safe doing its job: the relay that protects the
 receiver has stopped responding, so the over is refused rather than sent into an
-unprotected front end. Check the cable and press **APPLY** on the **T/R switch**
-tab to try again. If you would rather transmit anyway, set **If it will not
+unprotected front end. Check the cable and press **APPLY** in the **T/R switch**
+section at the bottom of the **Radio** tab to try again. If you would rather transmit anyway, set **If it will not
 answer** to *Transmit anyway, warn* — but read
 [6.11.4](#6114-wire-it-so-that-a-dead-relay-is-the-safe-one) first.
 

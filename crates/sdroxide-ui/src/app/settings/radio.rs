@@ -33,6 +33,21 @@ const NO_ANSWER_YET: &str = "Waiting for the machine the radio is attached to: t
 /// PlutoSDR, in dB — see where it is used (#525).
 const PLUTO_PS_RX2_START_DB: f64 = 0.0;
 
+/// The row that decides whether the radio's own PTT is followed. Shared by
+/// every interface whose radio can report it.
+fn external_ptt_row(ui: &mut egui::Ui, value: &mut sdroxide_types::ExternalPtt) {
+    ui.label(tr!("settings-radio-external-ptt"))
+        .on_hover_text(tr!("settings-radio-external-ptt-hint"));
+    enum_combo(
+        ui,
+        "extptt",
+        value,
+        &sdroxide_types::ExternalPtt::ALL,
+        sdroxide_types::ExternalPtt::tr,
+    );
+    ui.end_row();
+}
+
 fn probe_only<R>(ui: &mut egui::Ui, can_probe: bool, add: impl FnOnce(&mut egui::Ui) -> R) {
     let group = ui.add_enabled_ui(can_probe, add);
     if !can_probe {
@@ -443,6 +458,8 @@ pub(in crate::app) fn settings_cat_tab(
         });
         enum_combo(ui, "ptt", &mut cfg.cat.ptt, &PttMethod::ALL, PttMethod::label);
         ui.end_row();
+
+        external_ptt_row(ui, &mut cfg.cat.external_ptt);
 
         ui.label(tr!("settings-radio-mode-control"));
         enum_combo(ui, "modectl", &mut cfg.cat.mode_control, &ModeControl::ALL, ModeControl::tr);
@@ -2314,6 +2331,7 @@ pub(in crate::app) fn settings_icomnet_tab(
             ui.end_row();
         }
 
+        external_ptt_row(ui, &mut cfg.cat.external_ptt);
         ui.label(tr!("settings-radio-cw-keying"))
             .on_hover_text(tr!("settings-radio-how-cw-panel-s-keyer-2"));
         ComboBox::from_id_salt("icomnet_cw").selected_text(net.cw_keying.tr()).show_styled(
@@ -3098,6 +3116,7 @@ pub(in crate::app) fn settings_smartsdr_tab(
         }
         ui.end_row();
 
+        external_ptt_row(ui, &mut cfg.cat.external_ptt);
         ui.label("");
         // Both run here: the test opens its own connection from this machine,
         // and the trace is of this process's own session.
@@ -4149,6 +4168,8 @@ pub(in crate::app) fn settings_elad_tab(
             .on_hover_text(tr!("settings-radio-how-transmit-keyed-cat-sends"));
         enum_combo(ui, "elad_ptt", &mut cfg.cat.ptt, &PttMethod::ALL, PttMethod::label);
         ui.end_row();
+
+        external_ptt_row(ui, &mut cfg.cat.external_ptt);
 
         ui.label(tr!("settings-radio-transmit-input"))
             .on_hover_text(tr!("settings-radio-where-radio-takes-transmit-audio-2"));
@@ -5248,6 +5269,143 @@ pub(in crate::app) fn settings_fobos_tab(
 
     ui.add_space(6.0);
     ui.label(RichText::new(tr!("settings-radio-receive-only-rf-port-tuner")).weak());
+}
+
+/// Microtelecom Perseus: receiver, sample rate, attenuator, preselector and the
+/// two ADC switches.
+///
+/// Only the receiver and the rate are settled at open (the library reprograms
+/// the FPGA for the rate), so only they ask for a reopen. The attenuator, the
+/// preselector, dithering and the preamp are registers written while the
+/// stream runs: each sends its live command, and none of them may cost a
+/// reopen — in the Brown fork a preselector reopen left the radio
+/// "reconnecting" and never back (sdroxide-brown #757).
+#[allow(clippy::too_many_arguments)]
+pub(in crate::app) fn settings_perseus_tab(
+    ui: &mut egui::Ui,
+    devices: &[sdroxide_types::PerseusDevice],
+    caps: Option<&sdroxide_types::DeviceCaps>,
+    radio_edit: &mut Option<sdroxide_types::RadioConfig>,
+    rescan: &mut bool,
+    apply: &mut bool,
+    can_probe: bool,
+    cmds: &mut Vec<Command>,
+) {
+    use sdroxide_types::PerseusConfig;
+    let Some(cfg) = radio_edit.as_mut() else {
+        ui.label(tr!("settings-radio-waiting-configuration-machine-radio-attached"));
+        return;
+    };
+
+    let before = (cfg.perseus.device, cfg.perseus.sample_rate_hz);
+
+    // The rates the opened receiver reports, else the ones the library ships
+    // firmware images for — see `PerseusConfig::SAMPLE_RATES`'s own doc.
+    let rates: Vec<f64> = match caps {
+        Some(c) if c.driver == "perseus" && !c.sample_rates.is_empty() => c.sample_rates.clone(),
+        _ => PerseusConfig::SAMPLE_RATES.to_vec(),
+    };
+
+    egui::Grid::new("perseus-grid").num_columns(2).spacing([12.0, 6.0]).show(ui, |ui| {
+        ui.label(tr!("settings-radio-receiver"));
+        probe_only(ui, can_probe, |ui| {
+            ui.horizontal(|ui| {
+                if ui
+                    .button(tr!("settings-radio-rescan"))
+                    .on_hover_text(tr!("settings-radio-no-perseus-found-press"))
+                    .clicked()
+                {
+                    *rescan = true;
+                }
+                let shown = devices
+                    .iter()
+                    .find(|d| d.index == cfg.perseus.device)
+                    .map(|d| d.label())
+                    .unwrap_or_else(|| tr!("settings-radio-first-one-found"));
+                ComboBox::from_id_salt("perseus_dev")
+                    .width(300.0)
+                    .selected_text(shown)
+                    .show_styled(ui, |ui| {
+                        if devices.is_empty() {
+                            ui.label(tr!("settings-radio-no-perseus-found-press"));
+                        }
+                        for d in devices {
+                            ui.selectable_value(&mut cfg.perseus.device, d.index, d.label());
+                        }
+                    });
+            });
+        });
+        ui.end_row();
+
+        ui.label(tr!("settings-radio-sample-rate"));
+        ui.horizontal(|ui| {
+            ComboBox::from_id_salt("perseus_rate")
+                .width(150.0)
+                .selected_text(format!("{:.3} Msps", cfg.perseus.sample_rate_hz / 1e6))
+                .show_styled(ui, |ui| {
+                    for r in &rates {
+                        ui.selectable_value(
+                            &mut cfg.perseus.sample_rate_hz,
+                            *r,
+                            format!("{:.3} Msps", r / 1e6),
+                        );
+                    }
+                });
+            ui.add(
+                egui::Label::new(RichText::new(tr!("settings-radio-settled-at-open")).weak())
+                    .wrap(),
+            );
+        });
+        ui.end_row();
+
+        ui.label(tr!("settings-radio-attenuator"));
+        ui.horizontal(|ui| {
+            for db in PerseusConfig::ATTENUATOR_STEPS_DB {
+                if ui
+                    .selectable_value(&mut cfg.perseus.attenuator_db, db, format!("{db} dB"))
+                    .changed()
+                {
+                    push_gain(cmds, PerseusConfig::ATT_ELEMENT, f64::from(db));
+                }
+            }
+        });
+        ui.end_row();
+
+        let switches = [
+            (
+                tr!("settings-radio-preselector"),
+                tr!("settings-radio-preselector-hover"),
+                &mut cfg.perseus.preselector,
+                PerseusConfig::PRESEL_ELEMENT,
+            ),
+            (
+                tr!("settings-radio-dither"),
+                tr!("settings-radio-dither-hover"),
+                &mut cfg.perseus.dither,
+                PerseusConfig::DITHER_ELEMENT,
+            ),
+            (
+                tr!("settings-radio-preamp"),
+                tr!("settings-radio-preamp-hover"),
+                &mut cfg.perseus.preamp,
+                PerseusConfig::PREAMP_ELEMENT,
+            ),
+        ];
+        for (label, hover, on, element) in switches {
+            ui.label(label);
+            if ui.checkbox(on, "").on_hover_text(hover).changed() {
+                push_gain(cmds, element, f64::from(u8::from(*on)));
+            }
+            ui.end_row();
+        }
+    });
+
+    if (cfg.perseus.device, cfg.perseus.sample_rate_hz) != before {
+        *apply = true;
+    }
+
+    ui.add_space(6.0);
+    ui.label(RichText::new(tr!("settings-radio-perseus-below-1-5-mhz")).weak());
 }
 
 /// HackRF interface: radio, rate, the front end, and — behind its own switch —

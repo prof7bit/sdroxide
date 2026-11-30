@@ -1358,6 +1358,13 @@ pub enum Command {
     /// switch. Appended for the usual reason.
     SetPa(bool),
 
+    /// MRC+MEM's strength for a receiver (`RxState::sam_mem_boost`).
+    /// Appended: postcard numbers variants by position.
+    SetSamMemBoost {
+        rx: RxId,
+        boost: f32,
+    },
+
     /// Put RADE on the lower (`true`) or upper sideband. Choosing the band's
     /// usual one goes back to following the band; either way the choice lasts
     /// until the dial leaves the band (see [`crate::RadioState::rade_lsb`]).

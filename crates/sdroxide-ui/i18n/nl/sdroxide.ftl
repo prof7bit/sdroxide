@@ -86,6 +86,9 @@ settings-ui-tuning-snap = Eerste druk springt naar de stap
 settings-ui-smoothing = Uitvloeiing van de waterval
 settings-ui-smoothing-interpolate = Interpoleren
     .hint = Mengt elke schermpixel met de bins en rijen eromheen, zodat een signaal er doorlopend uitziet waar het beeld breder is dan de transformatie. Zet het uit voor een rechthoekige waterval — één blok per bin, één per rij — wat nodig is om de vorm van een signaal van het beeld af te lezen: een geïnterpoleerd signaal is niet te onderscheiden van een werkelijk breder signaal. Een grotere FFT (de FFT-chip) is de andere helft daarvan.
+settings-ui-waterfall-time-labels = Watervaltijden
+settings-ui-waterfall-time-labels-show = UTC-labels langs de linkerkant
+    .hint = Zet de UTC-tijd naast de tijdlijnen van de waterval. Uit houdt de vage lijnen, die de ronde tijden blijven markeren, en laat de labels weg.
 settings-ui-clock = Klok
 settings-ui-clock-show = UTC + lokaal op de panadapter
     .hint = Een klok rechtsboven op de panadapter, in UTC en in je eigen tijd.
@@ -831,8 +834,6 @@ settings-relay-line = Lijn
 settings-relay-transmitting = Zenden is
 settings-relay-high-line = een hoge lijn
 settings-relay-most-opto-isolated-interfaces-pull = De meeste opto-geïsoleerde interfaces trekken de lijn omlaag wanneer de radio zendt, dus dit staat meestal uit
-settings-relay-belongs-radio = Hoort bij radio
-settings-relay-which-radio-tab-sensed-transceiver = Op welk radiotabblad de waargenomen transceiver zit. Op een station met één radio is dit 1 en hangt er niets van af.
 settings-relay-needs-serial-port-handshake-lines = Vereist een seriële poort — de handshake-lijnen zitten daarop.
 settings-relay-wiring-only-fail-safe-survives = Alleen de bedrading is een veiligheid die dit programma overleeft.
 settings-relay-choose-tx-closes-so-de = Kies “Zenden sluit” zodat het *niet-bekrachtigde* contact de toestand is die je wilt wanneer de kaart losgekoppeld is, de computer uit staat of sdroxide niet draait. Zo bedraad dat niet-bekrachtigd betekent: geaard, laat een dode relais de SDR doof — vervelend, maar veilig. Andersom bedraad, geeft een dode relais plus één zending een dode front-end. Met een echte versterker erachter kies je de eerste.
@@ -1049,6 +1050,7 @@ settings-profiles-delete = “{ $name }” verwijderen
 
 settings-relay-not-usable = Nog niet bruikbaar: { $why }
 settings-relay-receiving = ontvangen
+settings-relay-owned-by-this-radio = toegewezen aan deze radio
 settings-relay-rx-tx-words = { $rx } / TX { $tx }
 
 ## Settings window, Servers: messages with values
@@ -1879,8 +1881,6 @@ settings-radio-both-tuners-running-api-fixes = Met beide tuners in bedrijf zet d
 settings-radio-rates-below-2-msps-run = Snelheden onder 2 Msps draaien de ADC op 2 Msps en decimeren in de service. Werkt bij Toepassen.
 settings-radio-reduced-adc-resolution = {"  "}(verlaagde ADC-resolutie)
 topbar-sdrplay-if-hint = Eén tuner op lage MF (1,620 MHz) in plaats van nul-MF: geen DC-piek, LO-lek of spiegel in het midden. Standaard aan tot 2 Msps; een bredere snelheid draait op nul-MF, een klik daar gaat naar 2 Msps op lage MF. Omschakelen opent de radio opnieuw.
-topbar-sdrplay-if-low-hint = Lage MF (1,620 MHz): geen DC-piek, LO-lek of spiegel in het midden. Klik: nul-MF, voor meer dan 2 Msps.
-topbar-sdrplay-if-zero-hint = Nul-MF: DC-piek, LO-lek en spiegel in het midden lijken signalen. Verlaag de bandbreedte naar 2 Msps om lage MF zonder deze artefacten te gebruiken: klik.
 topbar-sdrplay-if-dual = Een RSPduo met beide tuners draait al op lage MF
 settings-radio-if-bandwidth = IF-bandbreedte
 settings-radio-low-if = Lage MF
@@ -2186,10 +2186,6 @@ topbar-radio-s-own-power-switch =
     Om AAN iets te laten bereiken, moet het besturingseinde van de radio wakker blijven terwijl hij uit staat: Network Control over het LAN, of een CI-V-poort die nog op het lichtnet zit bij een toestel dat aan de voorkant uitgezet is.
 topbar-switch-radio = De radio inschakelen
 topbar-switch-radio-off-audio-meters = De radio uitschakelen. De audio en de meters stoppen ermee.
-topbar-what-second-aerial-click-swap =
-    Waar de tweede antenne voor is — klik om te wisselen.
-
-    ANNULEREN trekt die van de eerste af, met de gain, fase en vertraging die een lokale ruisbron op beide gelijk laten lopen: de DSP-vorm van een ruisonderdrukkende phaser. COMBINEREN telt de twee op in de fase die versterkt, gewogen naar hoe goed elk hoort — diversiteitsontvangst, die vervagingen opvult.
 topbar-hold = VASTHOUDEN
 topbar-stop-filter-moving-reach-moment = Laat het filter stoppen met bewegen. Grijp hiernaar het moment dat een nul verschijnt: een filter dat blijft aanpassen, richt zich opnieuw op wat het luidst wordt, en op een rustige band is dat het station waarnaar je luistert.
 topbar-restart = OPNIEUW
@@ -6052,9 +6048,6 @@ textmodem-psk-coded-hint =
            *[other] draaggolven
         }, { $code }, { $bw } Hz breed
 
-topbar-sk-filter-after-nr-hint = SK achter RNN/DFNR — en dus achter de AGC: wat het filter wegneemt blijft weg (zie de boost ernaast); uit: vóór de AGC, die het niveau herstelt
-topbar-sk-filter-boost-hint = Versterking na het SK-filter, 0–18 dB (5 dB), zacht begrensd onder volle schaal: achter NR herstelt niets het niveau dat het filter wegneemt
-topbar-sk-filter-boost-before-nr = Vóór NR herstelt de AGC het niveau; de boost werkt alleen achter NR
 
 ## hfdl: ground stations (src/app/hfdl.rs)
 
@@ -6157,3 +6150,19 @@ hfdl-feed-sbs-status = { $clients ->
         [one] { $clients } client verbonden
        *[other] { $clients } clients verbonden
     } · { $n } posities verzonden
+
+backend-perseus = Microtelecom Perseus (USB)
+
+settings-radio-no-perseus-found-press = Geen Perseus-ontvanger gevonden — zoek opnieuw
+
+settings-radio-settled-at-open = vast bij openen: de ontvanger herprogrammeert zijn FPGA voor deze snelheid, dus wijzigen heropent de radio
+
+settings-radio-preselector = Voorfilter
+
+settings-radio-preselector-hover = Het voorfilter van de ontvanger. Alleen bruikbaar boven 1,5 MHz; daaronder schakelt de radio het uit, waar het in circuit het signaal zou wegnemen in plaats van de band.
+
+settings-radio-perseus-below-1-5-mhz = Alleen ontvangst. Onder 1,5 MHz wordt het voorfilter automatisch uitgeschakeld: daar neemt het in circuit het signaal weg in plaats van de omroepband.
+
+settings-radio-dither-hover = Hardware-dithering in de ADC: een beetje ruis erbij zodat de laagste bits lineair blijven. Uit voor een stille band, aan voor een schonere meting.
+
+settings-radio-preamp-hover = De voorversterker van de ADC — de tweede versterkertrap van de ontvanger, ongeveer 10 dB. Uit tenzij een stille band hem nodig heeft: hij tilt de ruisvloer mee met het signaal.

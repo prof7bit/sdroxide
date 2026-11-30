@@ -86,6 +86,9 @@ settings-ui-tuning-snap = Le premier appui aligne sur le pas
 settings-ui-smoothing = Lissage de la cascade
 settings-ui-smoothing-interpolate = Interpoler
     .hint = Mélange chaque pixel de l'écran avec les cases et les lignes qui l'entourent, pour qu'un signal paraisse continu quand l'affichage est plus large que la transformée. Désactivez-le pour une cascade rectangulaire — un bloc par case, une ligne par balayage — ce qui est nécessaire pour lire la forme d'un signal sur l'image : un signal interpolé ne se distingue pas d'un signal réellement plus large. Une FFT plus grande (la puce FFT) est l'autre moitié de la solution.
+settings-ui-waterfall-time-labels = Heures de la cascade
+settings-ui-waterfall-time-labels-show = Étiquettes UTC à gauche
+    .hint = Inscrit l'heure UTC à côté des lignes horaires de la cascade. Désactivé, les lignes discrètes restent et marquent toujours les heures rondes, sans les étiquettes.
 settings-ui-clock = Horloge
 settings-ui-clock-show = UTC + heure locale sur le panoramique
     .hint = Une horloge murale en haut à droite du panoramique, en UTC et à votre heure.
@@ -831,8 +834,6 @@ settings-relay-line = Ligne
 settings-relay-transmitting = L'émission correspond à
 settings-relay-high-line = une ligne haute
 settings-relay-most-opto-isolated-interfaces-pull = La plupart des interfaces opto-isolées tirent la ligne vers le bas lorsque l'appareil émet, donc c'est généralement désactivé
-settings-relay-belongs-radio = Appartient à la radio
-settings-relay-which-radio-tab-sensed-transceiver = Quel onglet radio est le transceiver détecté. Sur une station avec une seule radio, c'est 1 et rien n'en dépend.
 settings-relay-needs-serial-port-handshake-lines = Nécessite un port série — les lignes de handshake s'y trouvent.
 settings-relay-wiring-only-fail-safe-survives = Le câblage est la seule sécurité qui survit à ce programme.
 settings-relay-choose-tx-closes-so-de = Choisissez « Émission ferme » pour que le contact *désénergisé* soit l'état voulu lorsque la carte est débranchée, que l'ordinateur est éteint ou que sdroxide ne tourne pas. Câblé de sorte que désénergisé signifie mis à la masse, un relais mort laisse le SDR sourd — gênant, mais sûr. Câblé à l'inverse, un relais mort plus une émission donnent un étage d'entrée mort. Avec un vrai amplificateur derrière, prenez la première option.
@@ -1049,6 +1050,7 @@ settings-profiles-delete = Supprimer « { $name } »
 
 settings-relay-not-usable = Pas encore utilisable : { $why }
 settings-relay-receiving = réception
+settings-relay-owned-by-this-radio = attribué à cette radio
 settings-relay-rx-tx-words = { $rx } / TX { $tx }
 
 ## Settings window, Servers: messages with values
@@ -1883,8 +1885,6 @@ settings-radio-both-tuners-running-api-fixes = Les deux accords en marche, l'API
 settings-radio-rates-below-2-msps-run = Les taux inférieurs à 2 Msps font tourner le CAN à 2 Msps et décimer dans le service. Prend effet à Appliquer.
 settings-radio-reduced-adc-resolution = {"  "}(résolution du CAN réduite)
 topbar-sdrplay-if-hint = Un tuner en FI basse (1,620 MHz) au lieu de FI nulle : ni pic DC, ni fuite d'OL, ni image au centre. Par défaut jusqu'à 2 Msps ; un débit plus large passe en FI nulle, et un clic y ramène à 2 Msps en FI basse. Basculer rouvre la radio.
-topbar-sdrplay-if-low-hint = FI basse (1,620 MHz) : ni pic DC, ni fuite d'OL, ni image au centre. Clic : FI nulle, pour plus de 2 Msps.
-topbar-sdrplay-if-zero-hint = FI nulle : pic DC, fuite d'OL et image au centre ressemblent à des signaux. Réduire la bande à 2 Msps pour la FI basse, sans ces artefacts : clic.
 topbar-sdrplay-if-dual = Un RSPduo avec ses deux tuners est déjà en FI basse
 settings-radio-if-bandwidth = Largeur de la FI
 settings-radio-low-if = FI basse
@@ -2190,10 +2190,6 @@ topbar-radio-s-own-power-switch =
     Pour que MARCHE atteigne quoi que ce soit, l'extrémité de commande de la radio doit rester éveillée pendant qu'elle est éteinte : le contrôle réseau sur le réseau local, ou un port CI-V encore alimenté par le secteur sur un appareil éteint par la face avant.
 topbar-switch-radio = Allumer la radio
 topbar-switch-radio-off-audio-meters = Éteindre la radio. L'audio et les indicateurs s'arrêtent avec elle.
-topbar-what-second-aerial-click-swap =
-    À quoi sert la seconde antenne — cliquez pour permuter.
-
-    ANNULER la soustrait de la première, avec le gain, la phase et le retard qui alignent une source de bruit locale sur les deux : la forme DSP d'un déphaseur anti-bruit. COMBINER additionne les deux dans la phase qui renforce, pondérées par la qualité d'écoute de chacune — réception en diversité, qui comble les évanouissements.
 topbar-hold = MAINTENIR
 topbar-stop-filter-moving-reach-moment = Arrêter le mouvement du filtre. Utilisez-le dès qu'un zéro apparaît : un filtre laissé en adaptation se réorientera vers ce qui devient le plus fort, et sur une bande calme, c'est la station que vous écoutez.
 topbar-restart = REDÉMARRER
@@ -6059,9 +6055,6 @@ textmodem-psk-coded-hint =
            *[other] porteuses
         }, { $code }, { $bw } Hz de large
 
-topbar-sk-filter-after-nr-hint = SK après RNN/DFNR — et après l'AGC : ce que le filtre retire reste retiré (voir le gain à côté) ; désactivé : avant l'AGC, qui rétablit le niveau
-topbar-sk-filter-boost-hint = Gain après le filtre SK, 0–18 dB (5 dB), limité en douceur sous la pleine échelle : après le NR rien ne rétablit le niveau retiré par le filtre
-topbar-sk-filter-boost-before-nr = Avant le NR l'AGC rétablit le niveau ; le gain n'agit qu'après le NR
 
 ## hfdl: ground stations (src/app/hfdl.rs)
 
@@ -6164,3 +6157,19 @@ hfdl-feed-sbs-status = { $clients ->
         [one] { $clients } client connecté
        *[other] { $clients } clients connectés
     } · { $n } positions envoyées
+
+backend-perseus = Microtelecom Perseus (USB)
+
+settings-radio-no-perseus-found-press = Aucun récepteur Perseus trouvé — relancez la recherche
+
+settings-radio-settled-at-open = fixé à l'ouverture : le récepteur reprogramme son FPGA pour ce débit, le changer rouvre la radio
+
+settings-radio-preselector = Présélecteur
+
+settings-radio-preselector-hover = Le filtre présélecteur du récepteur. Utilisable seulement au-dessus de 1,5 MHz ; en dessous, la radio le met hors circuit, où il supprimerait le signal plutôt que la bande.
+
+settings-radio-perseus-below-1-5-mhz = Réception seule. En dessous de 1,5 MHz, le présélecteur est mis hors circuit automatiquement : là, en circuit, il supprime le signal plutôt que la bande de diffusion.
+
+settings-radio-dither-hover = Dithering matériel dans le CAN : un peu de bruit ajouté pour que ses bits de poids faible restent linéaires. Arrêté pour une bande silencieuse, activé pour une mesure plus propre.
+
+settings-radio-preamp-hover = Le préamplificateur du CAN — le second étage de gain du récepteur, environ 10 dB. Arrêté sauf si une bande silencieuse l'exige : il monte le plancher de bruit avec le signal.

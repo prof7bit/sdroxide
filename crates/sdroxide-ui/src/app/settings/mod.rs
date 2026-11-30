@@ -47,10 +47,10 @@ use self::profiles::settings_profiles_tab;
 use self::radio::{
     settings_airspy_tab, settings_airspyhf_tab, settings_cat_tab, settings_elad_tab,
     settings_fobos_tab, settings_hackrf_tab, settings_hpsdr_tab, settings_hydrasdr_tab,
-    settings_icomnet_tab, settings_kiwisdr_tab, settings_lime_tab, settings_pluto_tab,
-    settings_rtlsdr_tab, settings_rtltcp_tab, settings_rx888_tab, settings_sdrplay_tab,
-    settings_smartsdr_tab, settings_soapy_devices, settings_soapy_tab, settings_spyserver_tab,
-    settings_tci_tab, settings_usb_audio_tab,
+    settings_icomnet_tab, settings_kiwisdr_tab, settings_lime_tab, settings_perseus_tab,
+    settings_pluto_tab, settings_rtlsdr_tab, settings_rtltcp_tab, settings_rx888_tab,
+    settings_sdrplay_tab, settings_smartsdr_tab, settings_soapy_devices, settings_soapy_tab,
+    settings_spyserver_tab, settings_tci_tab, settings_usb_audio_tab,
 };
 #[cfg(not(target_arch = "wasm32"))]
 use self::remote::settings_remote_tab;
@@ -83,14 +83,6 @@ pub(in crate::app) enum SettingsTab {
     Uploads,
     Winlink,
     Servers,
-    /// The external transmit/receive switch: the relay that grounds the SDR's
-    /// antenna while the station transmits.
-    ///
-    /// A tab of its own rather than another section under `Servers`, where the
-    /// rotator lives. Two reasons: the panel is large — a channel table, the
-    /// sequencer's timings and a test button apiece — and this is the one page
-    /// in here whose being hard to find could cost somebody a front end.
-    TrSwitch,
     /// The Hardrock amplifier: its port, model, and whether it follows the band.
     Amp,
     /// Dial another station. Native only: a browser client is already attached
@@ -228,6 +220,9 @@ pub(in crate::app) struct SettingsIo<'a> {
     sdrplay_rescan: &'a mut bool,
     /// Re-enumerate the USB bus for Fobos SDRs. Opens nothing.
     fobos_rescan: &'a mut bool,
+    /// Ask `libperseus-sdr` how many receivers it sees. Opens nothing, and
+    /// answers from the last count while a receiver is streaming.
+    perseus_rescan: &'a mut bool,
     /// Re-run the SoapySDR enumeration. Opens nothing, but loads every
     /// installed module and asks each to scan, so it is not instant.
     soapy_rescan: &'a mut bool,
@@ -803,6 +798,10 @@ fn iface_opts(soapy_supported: bool) -> Vec<sdroxide_types::Backend> {
     // dlopen at runtime rather than linked, so nothing here needs it
     // installed to build or to see this entry — only to open it.
     opts.push(sdroxide_types::Backend::Fobos);
+    // Same arrangement again: libperseus-sdr is LGPL-2.1-or-later, found with
+    // dlopen at runtime, so the entry exists in every build variant and only
+    // needs the library present to open a receiver.
+    opts.push(sdroxide_types::Backend::Perseus);
     // Pure Rust over the machine's own sound cards, in every build variant.
     // Nothing to install and nothing to enumerate free — the radio is the two
     // device names picked here.
@@ -836,6 +835,7 @@ fn free_device_probe(backend: sdroxide_types::Backend) -> Option<sdroxide_types:
         B::SdrPlay => P::SdrPlay,
         B::Elad => P::Elad,
         B::Fobos => P::Fobos,
+        B::Perseus => P::Perseus,
         _ => return None,
     })
 }
@@ -886,6 +886,7 @@ impl SdroxideApp {
             A::HackRf(d) => self.hackrf_devices = d,
             A::SdrPlay(d) => self.sdrplay_devices = d,
             A::Fobos(d) => self.fobos_devices = d,
+            A::Perseus(d) => self.perseus_devices = d,
             A::Elad(d) => self.elad_devices = d,
             A::Lime(d) => self.lime_devices = d,
             // `Some` even when empty: "enumerated and found nothing" is a
@@ -1062,6 +1063,7 @@ impl SdroxideApp {
         let mut hydrasdr_copy_report = false;
         let mut sdrplay_rescan = false;
         let mut fobos_rescan = false;
+        let mut perseus_rescan = false;
         let mut soapy_rescan = false;
         let mut tci_test = false;
         let mut icomnet_test = false;
@@ -1245,6 +1247,7 @@ impl SdroxideApp {
                             hydrasdr_copy_report: &mut hydrasdr_copy_report,
                             sdrplay_rescan: &mut sdrplay_rescan,
                             fobos_rescan: &mut fobos_rescan,
+                            perseus_rescan: &mut perseus_rescan,
                             soapy_rescan: &mut soapy_rescan,
                             tci_test: &mut tci_test,
                             smartsdr_discover: &mut smartsdr_discover,
@@ -1485,6 +1488,9 @@ impl SdroxideApp {
         }
         if fobos_rescan {
             self.ask_device(ctx, P::Fobos);
+        }
+        if perseus_rescan {
+            self.ask_device(ctx, P::Perseus);
         }
         if soapy_rescan {
             // Loads every installed SoapySDR module and asks each to scan, so
@@ -1854,7 +1860,6 @@ impl SdroxideApp {
             (SettingsTab::Uploads, tr!("settings-uploads")),
             (SettingsTab::Winlink, tr!("settings-winlink")),
             (SettingsTab::Servers, tr!("settings-servers")),
-            (SettingsTab::TrSwitch, tr!("settings-t-r-switch")),
             (SettingsTab::Amp, tr!("settings-amplifier")),
         ];
         // Next to Servers: the two are the same subject from opposite ends —
@@ -2666,6 +2671,16 @@ impl SdroxideApp {
                         io.can_probe,
                         cmds,
                     ),
+                    Backend::Perseus => settings_perseus_tab(
+                        ui,
+                        &self.perseus_devices,
+                        self.caps.as_ref(),
+                        io.radio_edit,
+                        io.perseus_rescan,
+                        io.apply_iface,
+                        io.can_probe,
+                        cmds,
+                    ),
                     // Legacy configs may still carry the removed auto-detect
                     // backend; prompt the user to pick a concrete interface.
                     // Which nobody can do from a remote client — the row above
@@ -2724,6 +2739,22 @@ impl SdroxideApp {
                         .wrap(),
                     );
                 });
+                // The external transmit/receive switch, under the radio it
+                // belongs to. It keeps its own Apply button.
+                ui.add_space(10.0);
+                ui.separator();
+                ui.add_space(6.0);
+                ui.heading(tr!("settings-t-r-switch"));
+                relay::settings_relay_tab(
+                    ui,
+                    io.relay_edit,
+                    self.relay_seeded,
+                    &self.relay_status,
+                    &self.serial_ports,
+                    &self.relay_devices,
+                    io.relay_apply,
+                    io.relay_test,
+                );
             }
             SettingsTab::Ui => {
                 settings_ui_tab(ui, io.ui_edit, io.solar_cloud_march.as_deref_mut());
@@ -3488,18 +3519,6 @@ impl SdroxideApp {
                     self.rot_cfg_seeded,
                     &self.rotator_status,
                     io.rot_apply,
-                );
-            }
-            SettingsTab::TrSwitch => {
-                relay::settings_relay_tab(
-                    ui,
-                    io.relay_edit,
-                    self.relay_seeded,
-                    &self.relay_status,
-                    &self.serial_ports,
-                    &self.relay_devices,
-                    io.relay_apply,
-                    io.relay_test,
                 );
             }
             SettingsTab::Amp => {
