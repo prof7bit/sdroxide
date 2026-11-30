@@ -1108,7 +1108,7 @@ impl Reporter {
 
 /// Counts the private builds on one upstream version, and starts again at 1 on
 /// the next one. Raise it with every build that is given out.
-const BUILD_NUMBER: u32 = 5;
+const BUILD_NUMBER: u32 = 6;
 
 /// The name of this private build, also its Git tag. It stands where the plain
 /// version number would, so that nobody takes what it does on the air for the
