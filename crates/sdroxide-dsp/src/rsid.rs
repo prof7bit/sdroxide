@@ -40,8 +40,11 @@ pub const RSID_RATE: f64 = 11025.0;
 const SYMBOL_LEN: usize = 1024;
 /// Symbols in one burst.
 const NSYMBOLS: usize = 15;
-/// Spectrum rows kept: two per symbol, because the FFT moves half a symbol.
+/// Spectrum rows of one burst: two per symbol, because the FFT moves half a
+/// symbol.
 const NTIMES: usize = NSYMBOLS * 2;
+/// Rows kept from before the burst, two symbols. See [`RsidRx::steady`].
+const BEFORE: usize = 4;
 /// FFT length.
 const FFT_LEN: usize = 2048;
 /// Bins we look at: the lower half of the FFT.
@@ -492,8 +495,8 @@ pub struct RsidRx {
     window: Vec<f64>,
     buf: Vec<Complex<f64>>,
     ampl: Vec<f64>,
-    /// For each of the last `NTIMES` spectra and each bin: which of the 16
-    /// tones from this bin upward was the strongest.
+    /// For each of the last `BEFORE + NTIMES` spectra and each bin: which of
+    /// the 16 tones from this bin upward was the strongest.
     buckets: Vec<[u8; NBINS]>,
     /// Tone numbers of every code, table 1 and table 2.
     codes1: Vec<(RsidId, [u8; NSYMBOLS])>,
@@ -526,7 +529,7 @@ impl RsidRx {
             window,
             buf: vec![Complex::new(0.0, 0.0); FFT_LEN],
             ampl: vec![0.0; NBINS],
-            buckets: vec![[0u8; NBINS]; NTIMES],
+            buckets: vec![[0u8; NBINS]; BEFORE + NTIMES],
             codes1: codes(false),
             codes2: codes(true),
             wait_hops: 0,
@@ -606,7 +609,7 @@ impl RsidRx {
         self.buckets.rotate_left(1);
         let (low, high) = (3usize, NBINS - 32);
         let (low, high) = if self.reverse { (NBINS - high, NBINS - low) } else { (low, high) };
-        let last = &mut self.buckets[NTIMES - 1];
+        let last = &mut self.buckets[BEFORE + NTIMES - 1];
         last.fill(0);
         calculate_buckets(&self.ampl, last, low, high - NTIMES);
         calculate_buckets(&self.ampl, last, low + 1, high - NTIMES);
@@ -666,7 +669,7 @@ impl RsidRx {
         'codes: for (id, tones) in codes {
             for bin in bin_low..bin_high.saturating_sub(NTIMES) {
                 let d = self.distance(bin, tones);
-                if best.is_none_or(|(bd, _, _)| d < bd) && loud(bin) {
+                if best.is_none_or(|(bd, _, _)| d < bd) && loud(bin) && !self.steady(bin, tones) {
                     best = Some((d, *id, bin));
                     if d == 0 {
                         continue 'codes;
@@ -680,12 +683,24 @@ impl RsidRx {
         }
     }
 
+    /// True if `tones` is one tone repeated and that tone was already there
+    /// before the burst. That is a steady carrier, not a burst: a real burst
+    /// starts after at least five symbols of silence.
+    ///
+    /// Only THOR25 has such a code (fifteen times tone 9). Without this check
+    /// any carrier in the passband reads as THOR25 while the decoder waits for
+    /// a second burst.
+    fn steady(&self, bin: usize, tones: &[u8; NSYMBOLS]) -> bool {
+        let t = tones[0];
+        tones.iter().all(|&x| x == t) && self.buckets[..BEFORE].iter().all(|row| row[bin] == t)
+    }
+
     /// Wrong symbols between the code and the tones seen at `bin`. Stops
     /// counting once it is above the limit.
     fn distance(&self, bin: usize, tones: &[u8; NSYMBOLS]) -> usize {
         let mut d = 0;
         for (i, &t) in tones.iter().enumerate() {
-            if self.buckets[2 * i + 1][bin] != t {
+            if self.buckets[BEFORE + 2 * i + 1][bin] != t {
                 d += 1;
                 if d > self.max_errors {
                     break;
@@ -938,6 +953,35 @@ mod tests {
         rx.reset();
         rx.set_band(2000.0, 3000.0);
         assert_eq!(rx.process(&audio).len(), 1);
+    }
+
+    #[test]
+    fn a_steady_carrier_is_not_thor25() {
+        // ESCAPE starts the wait for a second burst. A carrier that is on the
+        // whole time looks like THOR25, whose code is one tone repeated.
+        let rate = 8000.0;
+        let escape = RsidId::by_code(RSID_ESCAPE, false).unwrap();
+        let mut audio = vec![0.0f32; (rate * 0.5) as usize];
+        // Only the first burst: ESCAPE, then nothing but the carrier.
+        let mut tx = RsidTx::new(rate, 1500.0, escape, false, 0.3);
+        let mut first = vec![0.0f32; 20 * (RSID_SYMBOL_SECS * rate) as usize];
+        tx.next_block(&mut first);
+        audio.extend(first);
+        audio.extend(vec![0.0f32; (rate * 4.0) as usize]);
+        for (n, s) in audio.iter_mut().enumerate() {
+            *s += 0.3 * (std::f32::consts::TAU * 2200.0 * n as f32 / rate as f32).sin();
+        }
+        let ev = run(rate, &audio, false);
+        assert!(ev.is_empty(), "{ev:?}");
+        // A real THOR25 burst is still found, also with the carrier on.
+        let id = RsidId::by_name("THOR25").unwrap();
+        let mut audio = with_padding(rate, RsidTx::new(rate, 1000.0, id, false, 0.3).burst());
+        for (n, s) in audio.iter_mut().enumerate() {
+            *s += 0.3 * (std::f32::consts::TAU * 2200.0 * n as f32 / rate as f32).sin();
+        }
+        let ev = run(rate, &audio, false);
+        assert_eq!(ev.len(), 1, "{ev:?}");
+        assert_eq!(ev[0].id, id);
     }
 
     #[test]
