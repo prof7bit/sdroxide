@@ -748,6 +748,14 @@ fn spot_color(spot: &SkimmerSpot, hovered: bool) -> Color32 {
     }
 }
 
+/// What a box shows first, in green: the callsign, or "RSID" for an RSID box.
+fn spot_head(spot: &SkimmerSpot) -> Option<String> {
+    match spot.kind {
+        SkimmerKind::Rsid => Some(SkimmerKind::Rsid.label().to_string()),
+        _ => spot.callsign.clone(),
+    }
+}
+
 /// The sending speed a CW skimmer box shows after the call. Nothing for the
 /// other skimmers, for FT8's call-only boxes, or before a speed is known.
 fn spot_speed_label(spot: &SkimmerSpot, callsign_only: bool) -> Option<String> {
@@ -761,9 +769,10 @@ fn spot_speed_label(spot: &SkimmerSpot, callsign_only: bool) -> Option<String> {
 /// otherwise (CW) the callsign plus the current message tail, so the box hugs
 /// its text and the tail only starts scrolling once the box is genuinely full.
 fn spot_content_width(p: &egui::Painter, spot: &SkimmerSpot, callsign_only: bool) -> f32 {
+    let callsign_only = callsign_only && spot.kind != SkimmerKind::Rsid;
     let fs = crate::theme::skimmer_font_scale();
     let mut w = 2.0 * SPOT_PAD;
-    if let Some(call) = &spot.callsign {
+    if let Some(call) = &spot_head(spot) {
         w += p
             .layout_no_wrap(call.clone(), FontId::monospace(SPOT_CALL_PT * fs), Color32::WHITE)
             .size()
@@ -777,7 +786,7 @@ fn spot_content_width(p: &egui::Painter, spot: &SkimmerSpot, callsign_only: bool
         w += speed_w;
     }
     if !callsign_only {
-        if spot.callsign.is_some() {
+        if spot_head(spot).is_some() {
             w += SPOT_PART_GAP;
         }
         let text = if spot.text.is_empty() { "…" } else { spot.text.as_str() };
@@ -871,6 +880,9 @@ fn draw_spot_box(
     alpha: f32,
     callsign_only: bool,
 ) {
+    // An RSID box has no callsign, only the mode name, so it is always drawn
+    // with its text, also in the digital modes.
+    let callsign_only = callsign_only && spot.kind != SkimmerKind::Rsid;
     let rect = b.rect;
     p.rect_filled(rect, 2.0, fade(Color32::from_rgba_unmultiplied(5, 11, 18, 225), alpha));
     let border = spot_color(spot, hovered);
@@ -901,7 +913,7 @@ fn draw_spot_box(
     }
 
     let mut x = rect.left() + pad;
-    if let Some(call) = &spot.callsign {
+    if let Some(call) = &spot_head(spot) {
         let cc = fade(crate::theme::scope().good, alpha);
         let g = p.layout_no_wrap(call.clone(), FontId::monospace(SPOT_CALL_PT * fs), cc);
         p.galley(pos2(x, cy - g.size().y * 0.5), g.clone(), cc);
