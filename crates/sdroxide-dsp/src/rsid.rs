@@ -503,6 +503,9 @@ pub struct RsidRx {
     codes2: Vec<(RsidId, [u8; NSYMBOLS])>,
     /// Hops left to wait for a second burst after ESCAPE. 0 means "not waiting".
     wait_hops: usize,
+    /// The bin where ESCAPE was found. The second burst is sent on the same
+    /// frequency, so it is only searched for there.
+    escape_bin: usize,
     max_errors: usize,
     reverse: bool,
     bin_low: usize,
@@ -533,6 +536,7 @@ impl RsidRx {
             codes1: codes(false),
             codes2: codes(true),
             wait_hops: 0,
+            escape_bin: 0,
             max_errors: 1,
             reverse: false,
             bin_low: 10,
@@ -626,6 +630,7 @@ impl RsidRx {
                 // Wait for the second burst: 10 symbols of silence, 15 tones
                 // and 2 symbols to spare, two hops per symbol.
                 self.wait_hops = 27 * 2;
+                self.escape_bin = bin;
                 return None;
             }
             let ev = self.event(id, bin);
@@ -634,7 +639,11 @@ impl RsidRx {
         }
 
         self.wait_hops -= 1;
-        if let Some((id, bin)) = self.best_match(true, bin_low, bin_high) {
+        // The second burst comes on the same frequency as ESCAPE. A little
+        // room for a drifting signal: two bins are about 11 Hz.
+        let near_low = self.escape_bin.saturating_sub(2);
+        let near_high = self.escape_bin + 3 + NTIMES;
+        if let Some((id, bin)) = self.best_match(true, near_low, near_high) {
             let ev = self.event(id, bin);
             self.reset();
             return Some(ev);
@@ -982,6 +991,26 @@ mod tests {
         let ev = run(rate, &audio, false);
         assert_eq!(ev.len(), 1, "{ev:?}");
         assert_eq!(ev[0].id, id);
+    }
+
+    #[test]
+    fn the_second_burst_must_come_on_the_same_frequency() {
+        let rate = 8000.0;
+        let sym = (RSID_SYMBOL_SECS * rate) as usize;
+        let escape = RsidId::by_code(RSID_ESCAPE, false).unwrap();
+        let mfsk64 = RsidId::by_name("MFSK64").unwrap();
+        // ESCAPE at 1000 Hz and the second burst's code at 2000 Hz: no match.
+        let mut first = vec![0.0f32; 20 * sym];
+        RsidTx::new(rate, 1000.0, escape, false, 0.3).next_block(&mut first);
+        let mut second = RsidTx::new(rate, 2000.0, mfsk64, false, 0.3).burst();
+        // Keep only its second burst: drop 5 + 15 + 10 symbols, as sent.
+        second.drain(..30 * sym);
+        let mut audio = vec![0.0f32; (rate * 0.5) as usize];
+        audio.extend(first);
+        audio.extend(vec![0.0f32; 5 * sym]);
+        audio.extend(second);
+        audio.extend(vec![0.0f32; (rate * 2.0) as usize]);
+        assert!(run(rate, &audio, false).is_empty());
     }
 
     #[test]
