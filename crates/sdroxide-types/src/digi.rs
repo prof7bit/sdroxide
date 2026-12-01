@@ -3077,6 +3077,11 @@ pub struct DigiConfig {
     /// unless switched off; a change takes effect from the next over.
     #[serde(default = "rade_tx_filter_default")]
     pub rade_tx_filter: bool,
+    /// Send an RSID burst at the start of each transmission, so fldigi and
+    /// other programs can find the mode. Only modes that have an RSID code send
+    /// one; see [`crate::rsid_name`].
+    #[serde(default)]
+    pub rsid_tx: bool,
 }
 
 fn default_tnc_host_port() -> u16 {
@@ -3349,6 +3354,7 @@ impl Default for DigiConfig {
             psk_coded: PskCoded::default(),
             rade_version: RadeVersion::default(),
             rade_tx_filter: rade_tx_filter_default(),
+            rsid_tx: false,
         }
     }
 }

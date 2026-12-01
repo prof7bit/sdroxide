@@ -6362,6 +6362,16 @@ impl SdroxideApp {
                     );
                 }
 
+                // RSID listens to the main receiver's audio, not to the wideband
+                // IQ, so it works on every radio.
+                ui.add_space(2.0);
+                if crate::chrome::chip(ui, cfg.rsid, SkimmerKind::Rsid.label())
+                    .on_hover_text(tr!("topbar-run-rsid"))
+                    .clicked()
+                {
+                    cfg.rsid = !cfg.rsid;
+                }
+
                 // Which decoder reads the CW, and — for the neural one, the only
                 // one whose cost depends on it — how many stations at once.
                 if wideband && cfg.enabled(SkimmerKind::Cw) {

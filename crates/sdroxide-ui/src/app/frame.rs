@@ -1050,6 +1050,13 @@ impl eframe::App for SdroxideApp {
         }
         // A spot clicked on the panadapter: pre-fill a log entry (tuning + mode
         // were already issued inside the widget).
+        // An RSID spot clicked on the panadapter: switch to its mode.
+        let rsid_click = ui.ctx().data_mut(|d| {
+            d.remove_temp::<(String, f64)>(egui::Id::new(spectrum_view::RSID_CLICK_ID))
+        });
+        if let Some((name, hz)) = rsid_click {
+            self.rsid_click(&name, hz, &mut cmds);
+        }
         if let Some(spot) = clicked_spot {
             self.prefill_from_spot(&spot);
             // The SPOTS window's map marks it too: where it is sent from.

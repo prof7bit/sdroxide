@@ -1679,6 +1679,10 @@ pub struct AudioCursor {
 /// `cursor` is the optional audio-offset marker — see [`AudioCursor`]. `skimmer`
 /// are the overlay boxes (CW skimmer spots, or FT8 station callsigns in digital
 /// mode) and `alpha` is a parallel per-box opacity for fade-out.
+/// Where a click on an RSID spot is left for the app: the mode name and the
+/// frequency, as `(String, f64)` in egui's temporary data.
+pub const RSID_CLICK_ID: &str = "sdroxide-rsid-click";
+
 pub fn show_ext(
     ui: &mut Ui,
     view: &mut ViewState,
@@ -2462,6 +2466,17 @@ pub fn show_ext(
                                     cmds.push(Command::SetMode { rx: RxId::Main, mode: m });
                                 }
                                 cmds.push(Command::SetDigiAudioFreq(af as f32));
+                            }
+                            SkimmerKind::Rsid => {
+                                // The burst names a mode and its settings. The
+                                // settings live in the digital-mode config, which
+                                // the app holds, so the app does the switch.
+                                ui.ctx().data_mut(|d| {
+                                    d.insert_temp(
+                                        egui::Id::new(RSID_CLICK_ID),
+                                        (spot.text.clone(), spot_hz),
+                                    )
+                                });
                             }
                         }
                     }

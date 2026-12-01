@@ -8,7 +8,9 @@
 
 use crate::i18n::tr;
 use eframe::egui::Color32;
-use sdroxide_types::{Mode, SkimmerKind, SkimmerSpot, SpectrumConfig, Spot, SpotKind};
+use sdroxide_types::{
+    Command, Mode, RxId, SkimmerKind, SkimmerSpot, SpectrumConfig, Spot, SpotKind,
+};
 
 use crate::time::{now_unix, now_unix_f64};
 use crate::waterfall_gpu;
@@ -2266,5 +2268,37 @@ mod hole_tests {
         assert!(!view_shows_a_hole((0.0, 32_400_000.0), c, s));
         // Right on the edge, within rounding: no hole.
         assert!(!view_shows_a_hole((c - s / 2.0 - 1.0, c - s / 2.0 + 800_000.0), c, s));
+    }
+}
+
+impl SdroxideApp {
+    /// A click on an RSID spot: switch to the mode the burst names, with its
+    /// settings, and tune so the signal lands where that mode listens.
+    pub(in crate::app) fn rsid_click(&mut self, name: &str, hz: f64, cmds: &mut Vec<Command>) {
+        let mut cfg = self.digi_cfg_edit.clone();
+        // A mode sdroxide does not have: at least tune there.
+        let Some(mode) = sdroxide_types::rsid_apply(name, &mut cfg) else {
+            cmds.push(Command::TuneInSpan { vfo: self.state.active_vfo, hz: hz - 1500.0 });
+            return;
+        };
+        // The burst sits on the centre of the signal that follows. CW listens
+        // at the sidetone pitch, RTTY on its standard tones, the others at
+        // 1500 Hz.
+        let af = match mode {
+            Mode::Cw => f64::from(cfg.cw_pitch_hz),
+            m => f64::from(m.standard_tone_offset_hz().unwrap_or(1500.0)),
+        };
+        if cfg != self.digi_cfg_edit {
+            self.digi_cfg_edit = cfg.clone();
+            cmds.push(Command::SetDigiConfig(cfg));
+        }
+        cmds.push(Command::TuneInSpan { vfo: self.state.active_vfo, hz: hz - af });
+        // Only when it is a change: setting a mode resets its filter (#821).
+        if self.state.rx[0].mode != mode {
+            cmds.push(Command::SetMode { rx: RxId::Main, mode });
+        }
+        if mode != Mode::Cw {
+            cmds.push(Command::SetDigiAudioFreq(af as f32));
+        }
     }
 }

@@ -1843,7 +1843,11 @@ use sdroxide_types::{
 ///
 /// 65232: upstream merged up to its v232, which has the Voice engine as its
 /// v231 and this panadapter's floor following the noise (#978) as v232.
-pub const PROTO_VERSION: u16 = 65_232;
+///
+/// 65233: RSID, as upstream's pull request for it numbers v233. `SkimmerKind`
+/// gains `Rsid` at its end, `SkimmerSettings` gains `rsid` and `DigiConfig`
+/// gains `rsid_tx` at their tails.
+pub const PROTO_VERSION: u16 = 65_233;
 const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]
