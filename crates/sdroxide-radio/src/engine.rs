@@ -2285,8 +2285,6 @@ fn digi_tx_gain(peak: f32) -> f32 {
 /// 48 kHz — see [`IqSource::tx_pace_cushion_ms`].
 /// How long an RSID spot stays on the panadapter.
 const RSID_SPOT_LIFE: Duration = Duration::from_secs(120);
-/// How long an RSID spot is shown as active, like a signal that is still on.
-const RSID_SPOT_ACTIVE: Duration = Duration::from_secs(15);
 
 /// A stable id for an RSID spot: the code plus the frequency to 10 Hz.
 fn rsid_spot_id(id: RsidId, hz: f64) -> u64 {
@@ -12591,12 +12589,11 @@ impl Engine {
             rx.set_reverse(matches!(self.state.rx[0].mode, Mode::Lsb | Mode::Digl));
         }
         // Old bursts go away after two minutes. When RSID is switched off, all go.
+        // The spots stay `active` until then: the UI fades out an inactive
+        // skimmer box within seconds.
         let before = self.rsid_spots.len();
         let now = Instant::now();
         self.rsid_spots.retain(|(t, _)| want && now.duration_since(*t) < RSID_SPOT_LIFE);
-        for (t, s) in &mut self.rsid_spots {
-            s.active = now.duration_since(*t) < RSID_SPOT_ACTIVE;
-        }
         if self.rsid_spots.len() != before {
             self.send_skimmer_spots();
         }

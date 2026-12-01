@@ -2407,7 +2407,7 @@ pub fn show_ext(
                         // An aircraft's label on its carrier trace: a label and
                         // nothing else. Tuning onto it would move the decoder's
                         // window off 1090 MHz and lose every other aircraft.
-                    } else if click_sets_offset {
+                    } else if click_sets_offset && spot.kind != SkimmerKind::Rsid {
                         // FT8 station box. Moving our transmit onto the station
                         // is what Auto TX FRQ exists to avoid — they transmit in
                         // the period opposite ours, so their frequency says
