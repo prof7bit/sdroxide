@@ -295,8 +295,9 @@ fn readme() -> Vec<String> {
         "segments: the sub-band plan drawn on the waterfall. kind is Cw, Digi, Phone, \
          Beacon or All; an optional label (\"label\": \"CONTEST\") names the block on the \
          waterfall strip instead of the kind.",
-        "psk_windows / rtty_windows: where the wideband skimmers listen. Narrow windows \
-         cost less CPU than wide ones.",
+        "psk_windows / rtty_windows: where PSK31 and RTTY are used. The waterfall strip \
+         shows your own region's; the wideband skimmers listen in those of all three \
+         regions. Narrow windows cost less CPU than wide ones.",
         "Which region applies is the IARU region setting on the General tab \
          (region in config.toml).",
         "Edit, save, then press RELOAD BAND PLAN on the General tab — no restart. Delete \

@@ -459,8 +459,8 @@ pub const RIFP_CALLING: &[f64] =
 /// FT2 and JS8 (dial → +3 kHz), plus the WSPR window and the QRSS/MEPT
 /// beacons just below it (~1000–1700 Hz above the WSPR dial).
 ///
-/// The PSK and RTTY skimmers do not skip these windows. They check the
-/// modulation of each signal instead.
+/// The PSK and RTTY skimmers do not skip these windows any more. They check
+/// the modulation of each signal instead.
 ///
 /// Region-independent, because these dial lists are: the WSJT modes ship one
 /// frequency table for the whole world.
@@ -1002,33 +1002,30 @@ pub fn digi_channels_in_region(
         .collect()
 }
 
-/// True in a PSK31 calling sub-band.
+/// True where the PSK skimmer looks: in the PSK window of any region in the
+/// station's [`crate::BandPlan`], whatever region the station is in. A
+/// station hears the other regions too. So on 40 m the skimmer looks at both
+/// 7.040 (Region 1) and 7.070 (Regions 2 and 3).
 ///
-/// The windows of the automatic modes (see [`is_auto_digi`]) are not cut
-/// out. The PSK skimmer checks the carrier coherence and the symbol clock.
-/// So an FT8 or WSPR signal does not give it text.
+/// The windows of the automatic modes ([`is_auto_digi`]) are not cut out.
+/// The PSK skimmer checks the carrier coherence and the symbol clock, so an
+/// FT8 or WSPR signal gives no text.
 pub fn is_psk_segment(hz: f64) -> bool {
-    is_psk_segment_in(hz, crate::region())
+    Region::ALL
+        .iter()
+        .any(|&r| psk_ranges_in(r).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz)))
 }
 
-/// The same for `region`.
-pub fn is_psk_segment_in(hz: f64, region: Region) -> bool {
-    psk_ranges_in(region).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz))
-}
-
-/// True in an RTTY sub-band.
+/// True where the RTTY skimmer looks: in the RTTY window of any region in
+/// the station's [`crate::BandPlan`], as for [`is_psk_segment`].
 ///
-/// The windows of the automatic modes (see [`is_auto_digi`]) are not cut
-/// out. Some lie inside the RTTY sub-bands, and RTTY stations work there
-/// too. The RTTY skimmer checks the start and stop bits of each character.
-/// So an FT8, FT2 or JS8 signal does not give it text.
+/// The windows of the automatic modes are not cut out. The RTTY skimmer
+/// checks the start and stop bits of each character, so an FT8, FT2 or JS8
+/// signal gives no text.
 pub fn is_rtty_segment(hz: f64) -> bool {
-    is_rtty_segment_in(hz, crate::region())
-}
-
-/// The same for `region`.
-pub fn is_rtty_segment_in(hz: f64, region: Region) -> bool {
-    rtty_ranges_in(region).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz))
+    Region::ALL
+        .iter()
+        .any(|&r| rtty_ranges_in(r).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz)))
 }
 
 #[cfg(test)]
@@ -1202,27 +1199,33 @@ mod tests {
         assert_eq!(segment_kind_at_in(14_200_000.0, Region::R3), Some(All));
     }
 
-    /// 20 m, where all three regions agree — so this one is about the skimmer
-    /// windows dodging the automatic modes rather than about the region, and it
-    /// is asserted for all three to say so.
+    /// The skimmer windows on 20 m. The windows of the automatic modes are
+    /// not cut out any more.
     #[test]
     fn psk_rtty_subbands() {
-        for r in Region::ALL {
-            // 20m PSK area, clear of FT8 (14.074).
-            assert!(is_psk_segment_in(14_072_000.0, r), "{r:?}");
-            assert!(!is_psk_segment_in(14_074_000.0, r)); // FT8
-            assert!(!is_psk_segment_in(14_090_000.0, r)); // RTTY area, not PSK
-            assert!(!is_psk_segment_in(14_200_000.0, r)); // phone
-            // 20m RTTY area, above FT4 (14.080).
-            assert!(is_rtty_segment_in(14_090_000.0, r), "{r:?}");
-            assert!(!is_rtty_segment_in(14_081_000.0, r)); // FT4, below the area
-            assert!(!is_rtty_segment_in(14_072_000.0, r)); // PSK area, not RTTY
-            // The windows of the automatic modes are not cut out any more.
-            for hz in [14_086_400.0, 14_095_600.0, 14_096_800.0, 14_097_000.0] {
-                assert!(is_auto_digi(hz), "{hz}");
-                assert!(is_rtty_segment_in(hz, r), "{hz} {r:?}");
-            }
+        assert!(is_psk_segment(14_072_000.0));
+        assert!(!is_psk_segment(14_090_000.0)); // RTTY area, not PSK
+        assert!(!is_psk_segment(14_200_000.0)); // phone
+        assert!(is_rtty_segment(14_090_000.0));
+        assert!(!is_rtty_segment(14_072_000.0)); // PSK area, not RTTY
+        assert!(!is_rtty_segment(14_200_000.0)); // phone
+        // FT2, WSPR dial, QRSS window and WSPR window, all inside the RTTY area.
+        for hz in [14_086_400.0, 14_095_600.0, 14_096_800.0, 14_097_000.0] {
+            assert!(is_auto_digi(hz), "{hz}");
+            assert!(is_rtty_segment(hz), "{hz}");
         }
+    }
+
+    /// The skimmers look in the windows of all regions together. On 40 m
+    /// that is PSK at 7.040 (Region 1) and 7.070 (Regions 2 and 3), and RTTY
+    /// at 7.045 (Region 1) and 7.080 (Regions 2 and 3).
+    #[test]
+    fn the_skimmers_look_in_the_windows_of_all_regions() {
+        assert!(is_psk_segment(7_041_000.0));
+        assert!(is_psk_segment(7_071_000.0));
+        assert!(is_rtty_segment(7_045_000.0));
+        assert!(is_rtty_segment(7_081_000.0));
+        assert!(!is_rtty_segment(7_060_000.0)); // in no region's RTTY window
     }
 
     /// 40 m is where the skimmers have to move with the region: pointing the

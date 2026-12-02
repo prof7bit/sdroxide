@@ -130,7 +130,7 @@ pub use band_segments::{
     SEGMENTS_R3, SSTV_DIALS, Segment, SegmentKind, WSPR_DIALS, aprs_dial, aprs_dial_in,
     digi_channels, digi_channels_for, digi_channels_in, digi_channels_in_region, digi_presets,
     is_aprs_channel, is_auto_digi, is_cw_segment, is_digi_segment, is_psk_segment,
-    is_psk_segment_in, is_rtty_segment, is_rtty_segment_in, psk_ranges, psk_ranges_in, rtty_ranges,
+    is_rtty_segment, psk_ranges, psk_ranges_in, rtty_ranges,
     rtty_ranges_in, segment_kind_at, segment_kind_at_in, segments, segments_in, set_digi_presets,
     span_within_segment, span_within_segment_in, sstv_dials_in,
 };

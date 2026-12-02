@@ -8132,10 +8132,13 @@ part you are tuned into.
 **Band-aware gating.** To avoid noise and false decodes — and to avoid paying
 for either — each skimmer only runs where its mode is used: the CW skimmer in CW
 sub-bands, and the PSK and RTTY skimmers in each band's PSK/RTTY calling
-sub-bands — with the FT8, FT4, FT2, WSPR, and QRSS watering-holes excluded so
-their signals aren't mistaken for PSK or RTTY
-(the WSPR window and the slow-CW/QRSS beacons just below it sit inside the RTTY
-sub-band on several bands, so they're carved out explicitly). A skimmer whose
+sub-bands. The PSK and RTTY skimmers look in the calling sub-bands of all three
+IARU regions together, whatever region you set, because you hear the other
+regions too: on 40 m the PSK skimmer looks at both 7.040 and 7.070. Nothing is
+cut out of these sub-bands, not even where FT8, FT4, FT2, JS8, WSPR or QRSS
+signals sit. The skimmers check the modulation instead: PSK needs a clean
+carrier phase and a symbol clock, and RTTY needs good start and stop bits, so
+those signals give no text. A skimmer whose
 window holds none of its own sub-bands stands down completely and costs nothing
 until you tune back onto one — so an SDR parked on the broadcast FM band, the air
 band or any other non-amateur allocation is not running a neural CW decoder over
@@ -8877,9 +8880,10 @@ decides every band plan sdroxide draws and enforces:
   band strip ([§ 2.8](#28-the-display-and-fft-controls)). Region 1 splits the top of each
   band into a phone sub-band; Regions 2 and 3 hand it to all modes, and their
   40 m data segment starts 5 kHz lower.
-- **Skimmer windows** — where the PSK and RTTY skimmers listen. 40 m PSK is
-  around 7.040 in Region 1 and 7.070 in the other two; RTTY, 7.040 against
-  7.080.
+- **Skimmer windows** — where PSK and RTTY are used. 40 m PSK is around 7.040
+  in Region 1 and 7.070 in the other two; RTTY, 7.040 against 7.080. The
+  waterfall strip shows your own region's windows. The skimmers listen in the
+  windows of all three regions together.
 - **Calling frequencies** — the ⇵ frequency button and the digital band buttons
   offer your region's convention: PSK31 and RTTY on 40 m, and SSTV on 80 m and
   40 m (3.730 / 7.165 in Region 1, 3.845 / 7.171 elsewhere — and 3.845 is
@@ -8926,8 +8930,8 @@ The file is one row per line, in **megahertz**, and it explains itself in a
 | --- | --- |
 | `bands` | The allocations. `band` is one of `M160` `M80` `M60` `M40` `M30` `M20` `M17` `M15` `M12` `M10` `M6` `M4` `M2` `M125` `M70` `Cm33` `Cm23` `Cm13` `Cm9` `Cm6` — metres up to 2 m, then the band's own name, and `Cm` from 33 cm up because `M6` was already 6 m. Leave a band out and the region does not have it — with one exception, below. |
 | `segments` | The CW / data / phone / beacon / all-modes blocks on the waterfall strip. `kind` is `Cw`, `Digi`, `Phone`, `Beacon` or `All`; an optional `label` (`"label": "CONTEST"`) names the block on the strip instead of the kind, which still sets its colour. |
-| `psk_windows` | Where the PSK31 skimmer listens. |
-| `rtty_windows` | Where the RTTY skimmer listens. |
+| `psk_windows` | Where PSK31 is used. The strip shows your own region's; the PSK31 skimmer listens in those of all three regions. |
+| `rtty_windows` | Where RTTY is used. The strip shows your own region's; the RTTY skimmer listens in those of all three regions. |
 
 ```json
 "region1": {
