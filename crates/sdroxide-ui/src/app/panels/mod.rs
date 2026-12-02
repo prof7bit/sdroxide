@@ -1169,8 +1169,9 @@ impl SdroxideApp {
             .add_enabled_ui(applies, |ui| {
                 crate::chrome::slider(ui, egui::Slider::new(&mut sq, 0.0..=1.0).show_value(false))
             })
-            .inner
-            .on_hover_text(hint);
+            .inner;
+        // The mouse wheel moves it in steps of 0.05 while the pointer is over it.
+        let resp = crate::chrome::slider_wheel(resp, &mut sq, 0.0..=1.0, 0.05).on_hover_text(hint);
         if let Some(level) = level {
             squelch_meter(ui, resp.rect, level, sq);
         }
