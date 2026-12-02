@@ -69,7 +69,7 @@ impl Squelch {
     }
 
     /// Like [`Squelch::report`], for a mode whose decoder measures its own
-    /// level on the slider's scale (RTTY's framing lock).
+    /// level on the slider's scale (RTTY's framing lock, PSK's coherence).
     pub fn report_value(&mut self, value: Option<f32>) -> Option<Option<f32>> {
         let now = Instant::now();
         let changed = match (self.reported, value) {

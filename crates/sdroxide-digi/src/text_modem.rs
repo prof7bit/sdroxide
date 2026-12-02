@@ -268,6 +268,15 @@ impl PskAny {
             r.set_squelch(threshold);
         }
     }
+
+    /// For the meter: plain PSK's level on the slider's scale. `None` for
+    /// the coded families, which ignore the slider.
+    fn squelch_level(&self) -> Option<f32> {
+        match self {
+            PskAny::Plain(r) => Some(r.squelch_level()),
+            _ => None,
+        }
+    }
 }
 
 /// PSK's transmitter for the configured family, speed and constellation.
@@ -673,12 +682,13 @@ impl DigiEngine for TextModemController {
     fn poll(&mut self, _now: SystemTime, dial_hz: f64) -> Vec<DigiAction> {
         self.dial_hz = dial_hz;
         let mut actions = Vec::new();
-        // PSK gates itself (see `on_rx_audio`); the slider does nothing there.
-        // In RTTY the slider sets the decoder's own gate, so the meter shows
-        // the decoder's framing lock on the slider's scale.
+        // In RTTY and plain PSK the slider sets the decoder's own gate. So the
+        // meter shows how sure the decoder is, on the slider's scale. Coded
+        // PSK gates itself, and the slider does nothing there.
         let report = match &self.rx {
             RxModem::Rtty(r) => self.sq.report_value(Some(r.squelch_level())),
-            _ => self.sq.report(self.mode != Mode::Psk),
+            RxModem::Psk(r) => self.sq.report_value(r.squelch_level()),
+            _ => self.sq.report(true),
         };
         if let Some(level) = report {
             actions.push(DigiAction::SquelchLevel(level));
