@@ -61,6 +61,11 @@ const TRACK_TOL: i64 = 2;
 /// Guard band around the front end's DC spike, in bins — see
 /// [`DigiSkimmer::set_dc_offset_hz`].
 const DC_GUARD: i64 = 3;
+/// The part of the IQ band the skimmer uses, from the center out. The outer
+/// 5 % on each side is left out. There the receiver's filter rolls off, and
+/// the noise floor falls in a step. The step looks like a signal, and noise
+/// there can give garbage text.
+const EDGE_KEEP: f64 = 0.95;
 /// Consecutive frames a peak must persist before it becomes a track — the key
 /// noise rejector for continuous carriers (a noise spike lasts 1–2 frames).
 const CONFIRM_FRAMES: u32 = 60;
@@ -598,6 +603,13 @@ impl DigiSkimmer {
         (off - bin).abs() < DC_GUARD
     }
 
+    /// Whether a bin offset from the skim center is in the outer edge of
+    /// the IQ band; see [`EDGE_KEEP`].
+    fn at_edge(&self, off: i64) -> bool {
+        let bin_hz = self.skim_rate / FFT_SIZE as f64;
+        off.abs() as f64 * bin_hz > self.skim_rate * 0.5 * EDGE_KEEP
+    }
+
     /// Whether an absolute frequency is on screen.
     fn in_view(&self, abs_hz: f64) -> bool {
         match self.view {
@@ -699,7 +711,7 @@ impl DigiSkimmer {
         cands.clear();
         for k in 0..n {
             let off = self.offset_bin(k);
-            if self.at_dc(off) {
+            if self.at_dc(off) || self.at_edge(off) {
                 continue;
             }
             if self.smooth_power[k] > self.floor[k] * SMOOTH_ON {
