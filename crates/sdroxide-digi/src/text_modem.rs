@@ -424,6 +424,7 @@ impl TextModemController {
                 let mut r = RttyRx::new(MODEM_RATE, audio_hz as f64, baud, shift);
                 r.set_reverse(cfg.rtty_reverse);
                 r.set_afc(cfg.rtty_afc);
+                r.set_squelch(cfg.digi_squelch);
                 RxModem::Rtty(r)
             }
             Mode::Olivia => {
@@ -639,6 +640,10 @@ impl DigiEngine for TextModemController {
         // to a station that is already transmitting seeds the "floor" at the
         // signal's own level and the gate never opens at all. Olivia and THOR
         // have no such internal gate and still need it.
+        //
+        // For RTTY the slider sets how sure that internal gate must be
+        // instead (`RttyRx::set_squelch`): all the way down lets every framed
+        // character through, for a weak signal the operator knows is RTTY.
         let self_gating = matches!(self.mode, Mode::Rtty | Mode::RttyFm | Mode::Psk);
         let open = self.sq.open(self.rx.magnitude(), self.cfg.digi_squelch) || self_gating;
         if !decoded.is_empty() && open {
@@ -772,6 +777,10 @@ impl DigiEngine for TextModemController {
         self.cfg = cfg;
         if retune {
             self.retune_modems();
+        }
+        // RTTY's own gate follows the squelch slider; see `on_rx_audio`.
+        if let RxModem::Rtty(r) = &mut self.rx {
+            r.set_squelch(self.cfg.digi_squelch);
         }
         self.status_dirty = true;
     }

@@ -419,9 +419,22 @@ const ATC_MIN_RATIO: f32 = 0.15;
 /// through a fade instead of muting.
 const LOCK_MAX: i32 = 6;
 const LOCK_EMIT: i32 = 3;
+/// The squelch setting that gives [`LOCK_EMIT`]: the slider's default.
+const SQUELCH_DEFAULT: f32 = 0.35;
 /// Ceiling on characters held back waiting for lock. Without it a signal that
 /// hovers just under the threshold would buffer for ever.
 const PENDING_CAP: usize = 32;
+
+/// The lock [`RttyRx`] needs for a squelch setting (0..1). The scale is set
+/// so that the slider's default gives [`LOCK_EMIT`].
+fn emit_lock_for(threshold: f32) -> i32 {
+    let t = threshold.clamp(0.0, 1.0);
+    if t <= 0.01 {
+        return 0;
+    }
+    let lock = (t / SQUELCH_DEFAULT * LOCK_EMIT as f32).round() as i32;
+    lock.clamp(1, LOCK_MAX)
+}
 
 /// Streaming RTTY receiver: per-tone matched filters, a transition-locked bit
 /// clock, and a framing-validated UART.
@@ -458,6 +471,9 @@ pub struct RttyRx {
     nbits: u8,
     value: u8,
     lock: i32,
+    /// Lock needed before text comes out. [`LOCK_EMIT`] unless the operator
+    /// moved the squelch; see [`RttyRx::set_squelch`].
+    emit_lock: i32,
     /// Characters decoded before the lock counter was convinced. Held rather
     /// than dropped, so a transmission that starts cleanly loses none of its
     /// opening characters while the gate makes up its mind.
@@ -505,6 +521,7 @@ impl RttyRx {
             nbits: 0,
             value: 0,
             lock: 0,
+            emit_lock: LOCK_EMIT,
             pending: String::new(),
             conf: 0.0,
             afc_hz: 0.0,
@@ -585,6 +602,15 @@ impl RttyRx {
             self.afc_hz = 0.0;
             self.apply_afc();
         }
+    }
+
+    /// How sure the framing must be before text comes out, from the panel's
+    /// squelch slider (0..1). The default 0.35 needs a lock of 3, as before.
+    /// Higher needs more good characters in a row. At 0 every character
+    /// with a mark stop bit comes out at once: on a weak signal some of it is
+    /// wrong, but the right parts can be what the operator needs.
+    pub fn set_squelch(&mut self, threshold: f32) {
+        self.emit_lock = emit_lock_for(threshold);
     }
 
     pub fn magnitude(&self) -> f32 {
@@ -785,7 +811,7 @@ impl RttyRx {
                 if bit {
                     self.lock = (self.lock + 1).min(LOCK_MAX);
                     if let Some(c) = self.baudot.decode(self.value) {
-                        if self.lock >= LOCK_EMIT {
+                        if self.lock >= self.emit_lock {
                             out.push_str(&self.pending);
                             self.pending.clear();
                             out.push(c);
@@ -853,5 +879,71 @@ mod tests {
         }
         assert!(decoded.contains(msg), "decoded {decoded:?} did not contain {msg:?}");
         assert_eq!(tx.sent_chars(), tx.total_chars());
+    }
+
+    /// The slider's default keeps the old lock of 3; all the way down turns
+    /// the gate off; all the way up needs the full lock.
+    #[test]
+    fn squelch_scale() {
+        assert_eq!(emit_lock_for(SQUELCH_DEFAULT), LOCK_EMIT);
+        assert_eq!(emit_lock_for(0.0), 0);
+        assert_eq!(emit_lock_for(1.0), LOCK_MAX);
+        assert_eq!(emit_lock_for(0.05), 1);
+    }
+
+    /// With the squelch all the way down, the receiver gives out what it
+    /// frames even on noise. At the default it stays almost quiet.
+    #[test]
+    fn squelch_down_lets_more_through() {
+        let rate = 8000.0;
+        let mut seed = 0x1234_5678u32;
+        let noise: Vec<f32> = (0..(rate * 20.0) as usize)
+            .map(|_| {
+                seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (seed >> 8) as f32 / (1u32 << 24) as f32 - 0.5
+            })
+            .collect();
+        let run = |sq: f32| {
+            let mut rx = RttyRx::new(rate, 1000.0, 45.45, 170.0);
+            rx.set_squelch(sq);
+            noise.chunks(400).map(|c| rx.process(c)).collect::<String>()
+        };
+        let (open, default) = (run(0.0), run(SQUELCH_DEFAULT));
+        assert!(open.chars().count() > 20, "open squelch gave only {open:?}");
+        assert!(
+            2 * default.chars().count() < open.chars().count(),
+            "default {default:?}, open {open:?}"
+        );
+    }
+
+    /// Decodes a recorded audio file at several squelch settings and prints
+    /// the text. Set `RTTY_WAV` (mono float WAV, the signal's middle at
+    /// 2210 Hz) and run with `--ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn recording_squelch_probe() {
+        let Ok(path) = std::env::var("RTTY_WAV") else { return };
+        let b = std::fs::read(path).unwrap();
+        let fmt = b.windows(4).position(|w| w == b"fmt ").unwrap();
+        let rate = u32::from_le_bytes(b[fmt + 12..fmt + 16].try_into().unwrap()) as f64;
+        let data = b.windows(4).position(|w| w == b"data").unwrap() + 8;
+        let audio: Vec<f32> =
+            b[data..].chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+        let afc = std::env::var("RTTY_AFC").map_or(true, |v| v != "0");
+        let shift: f64 = std::env::var("RTTY_SHIFT").map_or(170.0, |v| v.parse().unwrap());
+        for sq in [0.0f32, 0.12, 0.35, 0.7] {
+            let mut rx = RttyRx::new(rate, 2210.0, 45.45, shift);
+            rx.set_afc(afc);
+            rx.set_squelch(sq);
+            let mut text = String::new();
+            for chunk in audio.chunks(1024) {
+                text.push_str(&rx.process(chunk));
+            }
+            println!(
+                "squelch {sq:.2} (lock {}): {:?}",
+                emit_lock_for(sq),
+                text.replace(['\r', '\n'], " ")
+            );
+        }
     }
 }
