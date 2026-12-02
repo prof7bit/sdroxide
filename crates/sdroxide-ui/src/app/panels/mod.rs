@@ -1152,7 +1152,11 @@ impl SdroxideApp {
         let mode = self.state.rx[0].mode;
         let level = self.digi_sq_level.and_then(|(m, l)| (m == mode).then_some(l)).flatten();
         let applies = level.is_some();
-        let hint = if applies {
+        let hint = if applies && matches!(mode, Mode::Rtty | Mode::RttyFm) {
+            // In RTTY the slider sets the decoder's own gate, and the bar is
+            // its framing lock, not a signal level.
+            format!("{}\n{}", tr!("panels-squelch-rtty"), tr!("panels-squelch-rtty-meter"))
+        } else if applies {
             format!(
                 "{}\n{}",
                 tr!("panels-decode-squelch-raise-stop-decoding"),
