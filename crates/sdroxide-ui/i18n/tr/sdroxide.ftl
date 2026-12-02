@@ -2543,6 +2543,7 @@ panels-forget-saved-frequency = Bu kayıtlı frekansı unut
 panels-dial-already-one-your-saved = Bu skala zaten kayıtlı frekanslarınızdan biri.
 panels-dial-already-agreed-list-mode = Bu skala zaten bu mod için anlaşılmış listede.
 panels-decode-squelch-raise-stop-decoding = Çözme susturması — gürültüyü çözmeyi durdurmak için yükseltin
+panels-squelch-psk = PSK kilidi: metin görünmeden önce kod çözücünün ne kadar emin olması gerektiği. En solda kapalıdır: her şey geçer, anlamsız olanlar da – zayıf sinyallerde işe yarar. Sağa doğru faz daha temiz olmalıdır. Ayrıca sembol saati bulunmuş olmalıdır. Yalnızca düz PSK için; kodlu modların kendi denetimleri vardır.
 panels-squelch-rtty = RTTY kilidi: metin görünmeden önce kod çözücünün ne kadar emin olması gerektiği. En solda kapalıdır: geçerli durdurma biti olan her karakter geçer, anlamsız olanlar da – zayıf sinyallerde işe yarar. Sağa doğru, art arda daha fazla karakterin düzgün çerçevelenmesi gerekir.
 panels-squelch-rtty-meter = Çubuk, kod çözücünün şu anda ne kadar emin olduğunu gösterir. Çubuk kaydırıcıya ulaştığı sürece metin görünür.
 panels-squelch-meter-hint = Kaydırıcının altındaki çubuk sinyaldir. Çubuk tutamağı geçtiği sürece (yeşil) metin geçer. Tutamağı yalnızca gürültünün ulaştığı yerin hemen üstüne koyun.

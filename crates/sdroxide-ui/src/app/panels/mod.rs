@@ -1147,15 +1147,17 @@ impl SdroxideApp {
         let mut sq = self.digi_cfg_edit.digi_squelch;
         ui.spacing_mut().slider_width = 84.0;
         // The signal level on the slider's own scale, from the decoder. `None`
-        // in a mode where the slider does nothing: PSK and RTTY gate
-        // themselves, and some modes have no squelch at all.
+        // in a mode where the slider does nothing: coded PSK gates itself,
+        // and some modes have no squelch at all.
         let mode = self.state.rx[0].mode;
         let level = self.digi_sq_level.and_then(|(m, l)| (m == mode).then_some(l)).flatten();
         let applies = level.is_some();
+        // In RTTY and PSK the slider sets the decoder's own gate, and the bar
+        // shows how sure the decoder is, not a signal level.
         let hint = if applies && matches!(mode, Mode::Rtty | Mode::RttyFm) {
-            // In RTTY the slider sets the decoder's own gate, and the bar is
-            // its framing lock, not a signal level.
             format!("{}\n{}", tr!("panels-squelch-rtty"), tr!("panels-squelch-rtty-meter"))
+        } else if applies && mode == Mode::Psk {
+            format!("{}\n{}", tr!("panels-squelch-psk"), tr!("panels-squelch-rtty-meter"))
         } else if applies {
             format!(
                 "{}\n{}",

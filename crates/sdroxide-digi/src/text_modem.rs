@@ -214,6 +214,7 @@ impl PskAny {
         if coded == PskCoded::Off {
             let mut r = PskRx::new_baud(MODEM_RATE, hz, cfg.psk_speed.baud());
             r.set_psk8(cfg.psk_modulation == PskModulation::Psk8);
+            r.set_squelch(cfg.digi_squelch);
             PskAny::Plain(r)
         } else if coded.fec() {
             let rx = PskrRx::with_carriers(
@@ -257,6 +258,14 @@ impl PskAny {
         match self {
             PskAny::Plain(r) => r.magnitude(),
             PskAny::Coded { mag, .. } | PskAny::Multi { mag, .. } => *mag,
+        }
+    }
+
+    /// The squelch slider sets how sure plain PSK must be. The coded
+    /// families have their own checks and ignore it.
+    fn set_squelch(&mut self, threshold: f32) {
+        if let PskAny::Plain(r) = self {
+            r.set_squelch(threshold);
         }
     }
 }
@@ -641,9 +650,10 @@ impl DigiEngine for TextModemController {
         // signal's own level and the gate never opens at all. Olivia and THOR
         // have no such internal gate and still need it.
         //
-        // For RTTY the slider sets how sure that internal gate must be
-        // instead (`RttyRx::set_squelch`): all the way down lets every framed
-        // character through, for a weak signal the operator knows is RTTY.
+        // For RTTY and plain PSK, the slider sets how sure that internal gate
+        // must be instead (`RttyRx::set_squelch`, `PskRx::set_squelch`). All
+        // the way down lets everything through. This is for a weak signal the
+        // operator knows is real.
         let self_gating = matches!(self.mode, Mode::Rtty | Mode::RttyFm | Mode::Psk);
         let open = self.sq.open(self.rx.magnitude(), self.cfg.digi_squelch) || self_gating;
         if !decoded.is_empty() && open {
@@ -782,9 +792,11 @@ impl DigiEngine for TextModemController {
         if retune {
             self.retune_modems();
         }
-        // RTTY's own gate follows the squelch slider; see `on_rx_audio`.
-        if let RxModem::Rtty(r) = &mut self.rx {
-            r.set_squelch(self.cfg.digi_squelch);
+        // The gates of RTTY and PSK follow the squelch slider; see `on_rx_audio`.
+        match &mut self.rx {
+            RxModem::Rtty(r) => r.set_squelch(self.cfg.digi_squelch),
+            RxModem::Psk(r) => r.set_squelch(self.cfg.digi_squelch),
+            _ => {}
         }
         self.status_dirty = true;
     }

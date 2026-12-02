@@ -2521,6 +2521,7 @@ panels-forget-saved-frequency = 删除此已保存的频率
 panels-dial-already-one-your-saved = 此表盘频率已是你保存的频率之一。
 panels-dial-already-agreed-list-mode = 此表盘频率已在此模式的约定列表中。
 panels-decode-squelch-raise-stop-decoding = 解码静噪——调高以停止解码噪声
+panels-squelch-psk = PSK 门限：解码器在显示文字前需要多大的把握。最左端为关闭：所有内容都会通过，包括乱码——适合弱信号。越往右，相位需要越干净。此外还必须找到符号时钟。仅适用于普通 PSK；编码模式有各自的检查。
 panels-squelch-rtty = RTTY 门限：解码器在显示文字前需要多大的把握。最左端为关闭：每个停止位有效的字符都会通过，包括乱码——适合弱信号。越往右，需要连续更多字符的帧格式正确。
 panels-squelch-rtty-meter = 进度条显示解码器当前的把握程度。只要它达到滑块位置，就会显示文字。
 panels-squelch-meter-hint = 滑块下方的条表示信号。条超过滑块时（绿色）文本会通过。把滑块放在仅噪声能达到的位置之上一点。

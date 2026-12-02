@@ -2694,6 +2694,7 @@ panels-forget-saved-frequency = Diese gespeicherte Frequenz vergessen
 panels-dial-already-one-your-saved = Diese Skala ist schon eine Ihrer gespeicherten Frequenzen.
 panels-dial-already-agreed-list-mode = Diese Skala steht schon in der vereinbarten Liste für diese Betriebsart.
 panels-decode-squelch-raise-stop-decoding = Dekodier-Rauschsperre — anheben, um das Dekodieren von Rauschen zu stoppen
+panels-squelch-psk = PSK-Sperre: wie sicher der Decoder sein muss, bevor Text erscheint. Ganz links ist sie aus: Alles kommt durch, auch Müll – nützlich bei schwachen Signalen. Weiter rechts muss die Phase sauberer sein. Außerdem muss der Symboltakt gefunden sein. Nur für einfaches PSK; die codierten Modi haben eigene Prüfungen.
 panels-squelch-rtty = RTTY-Sperre: wie sicher der Decoder sein muss, bevor Text erscheint. Ganz links ist sie aus: Jedes Zeichen mit gültigem Stoppbit kommt durch, auch Müll – nützlich bei schwachen Signalen. Weiter rechts müssen mehr Zeichen hintereinander sauber gerahmt sein.
 panels-squelch-rtty-meter = Der Balken zeigt, wie sicher sich der Decoder gerade ist. Text erscheint, solange er den Regler erreicht.
 panels-squelch-meter-hint = Der Balken unter dem Regler ist das Signal. Text geht durch, solange der Balken über den Schieber hinausreicht (grün). Den Schieber knapp über das stellen, was das Rauschen allein erreicht.

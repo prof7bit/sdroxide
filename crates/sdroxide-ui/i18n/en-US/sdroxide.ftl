@@ -2756,6 +2756,7 @@ panels-forget-saved-frequency = Forget this saved frequency
 panels-dial-already-one-your-saved = This dial is already one of your saved frequencies.
 panels-dial-already-agreed-list-mode = This dial is already in the agreed list for this mode.
 panels-decode-squelch-raise-stop-decoding = Decode squelch — raise to stop decoding noise
+panels-squelch-psk = PSK gate: how sure the decoder must be before text appears. All the way left it is off: everything comes through, garbage too – useful on weak signals. Further right, the phase must be cleaner. The symbol clock must also be found. Only for plain PSK; the coded modes have their own checks.
 panels-squelch-rtty = RTTY gate: how sure the decoder must be before text appears. All the way left it is off: every character with a valid stop bit comes through, garbage too – useful on weak signals. Further right, more characters in a row must be framed cleanly.
 panels-squelch-rtty-meter = The bar shows how sure the decoder is right now. Text appears while it reaches the slider.
 panels-squelch-meter-hint = The bar under the slider is the signal. Text passes while the bar reaches past the handle (green). Set the handle just above what noise alone reaches.

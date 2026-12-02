@@ -2537,6 +2537,7 @@ panels-forget-saved-frequency = Olvidar esta frecuencia guardada
 panels-dial-already-one-your-saved = Este dial ya es una de tus frecuencias guardadas.
 panels-dial-already-agreed-list-mode = Este dial ya está en la lista de acordadas para este modo.
 panels-decode-squelch-raise-stop-decoding = Silenciador de decodificación — súbelo para dejar de decodificar ruido
+panels-squelch-psk = Bloqueo PSK: cuánta seguridad necesita el decodificador antes de mostrar texto. Totalmente a la izquierda está desactivado: pasa todo, también basura – útil con señales débiles. Más a la derecha, la fase debe ser más limpia. Además, debe encontrarse el reloj de símbolos. Solo para PSK simple; los modos codificados tienen sus propias comprobaciones.
 panels-squelch-rtty = Bloqueo RTTY: cuánta seguridad necesita el decodificador antes de mostrar texto. Totalmente a la izquierda está desactivado: pasa cada carácter con un bit de parada válido, también basura – útil con señales débiles. Más a la derecha, más caracteres seguidos deben estar bien enmarcados.
 panels-squelch-rtty-meter = La barra muestra cuánta seguridad tiene ahora el decodificador. El texto aparece mientras llega al control.
 panels-squelch-meter-hint = La barra bajo el control es la señal. El texto pasa mientras la barra supera el mando (verde). Coloque el mando justo por encima de lo que alcanza el ruido solo.

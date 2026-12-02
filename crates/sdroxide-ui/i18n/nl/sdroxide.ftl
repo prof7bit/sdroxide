@@ -2544,6 +2544,7 @@ panels-forget-saved-frequency = Deze opgeslagen frequentie vergeten
 panels-dial-already-one-your-saved = Deze dial staat al bij je opgeslagen frequenties.
 panels-dial-already-agreed-list-mode = Deze dial staat al in de afgesproken lijst voor deze modus.
 panels-decode-squelch-raise-stop-decoding = Decode-squelch — omhoog zetten om het decoderen van ruis te stoppen
+panels-squelch-psk = PSK-poort: hoe zeker de decoder moet zijn voordat er tekst verschijnt. Helemaal links staat hij uit: alles komt door, ook onzin – handig bij zwakke signalen. Verder naar rechts moet de fase schoner zijn. Ook moet de symboolklok gevonden zijn. Alleen voor gewone PSK; de gecodeerde modi hebben eigen controles.
 panels-squelch-rtty = RTTY-poort: hoe zeker de decoder moet zijn voordat er tekst verschijnt. Helemaal links staat hij uit: elk teken met een geldige stopbit komt door, ook onzin – handig bij zwakke signalen. Verder naar rechts moeten meer tekens achter elkaar netjes ingekaderd zijn.
 panels-squelch-rtty-meter = De balk toont hoe zeker de decoder nu is. Er verschijnt tekst zolang de balk de schuif bereikt.
 panels-squelch-meter-hint = De balk onder de schuif is het signaal. Tekst komt door zolang de balk voorbij de knop reikt (groen). Zet de knop net boven wat ruis alleen bereikt.

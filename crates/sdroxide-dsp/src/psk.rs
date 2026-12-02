@@ -1003,6 +1003,17 @@ const TIMING_GAIN: f32 = 0.05;
 /// falls this far the text is unreadable anyway.
 const COHERENCE_SMOOTH: f32 = 1.0 / 32.0;
 const COHERENCE_GATE: f32 = 0.72;
+/// Mean coherence of pure noise, 2/π. The bottom of the squelch scale.
+const COHERENCE_NOISE: f32 = 0.64;
+/// The squelch setting that gives [`COHERENCE_GATE`]: the slider's default.
+const SQUELCH_DEFAULT: f32 = 0.35;
+
+/// The coherence the gate needs for a squelch setting (0..1). The scale is
+/// linear from noise (0) and goes through [`COHERENCE_GATE`] at the default.
+/// So 1 needs about 0.87.
+fn coherence_for(threshold: f32) -> f32 {
+    COHERENCE_NOISE + threshold * (COHERENCE_GATE - COHERENCE_NOISE) / SQUELCH_DEFAULT
+}
 
 // Symbol-rate check, the second half of the noise gate.
 //
@@ -1116,6 +1127,8 @@ pub struct BpskCore {
     mag: f32,
     coherence: f32,
     gate: bool,
+    /// Coherence the gate needs; see [`BpskCore::set_squelch`].
+    coherence_gate: f32,
     /// The envelope's line at the symbol rate; see [`BaudLine`].
     baud: BaudLine,
     /// Whether the symbol clock is there, with hysteresis.
@@ -1182,6 +1195,7 @@ impl BpskCore {
             mag: 0.0,
             coherence: 1.0,
             gate: true,
+            coherence_gate: COHERENCE_GATE,
             baud: BaudLine::new(sps),
             baud_ok: false,
             baud_gate: true,
@@ -1272,6 +1286,28 @@ impl BpskCore {
         self.coherence
     }
 
+    /// How sure the gate must be, from the panel's squelch slider (0..1).
+    /// The default 0.35 needs a coherence of 0.72, as before. Higher needs
+    /// more, up to about 0.87. At 0 the gate is off: all text comes out,
+    /// garbage too, and the symbol clock is not checked either.
+    pub fn set_squelch(&mut self, threshold: f32) {
+        let t = threshold.clamp(0.0, 1.0);
+        self.gate = t > 0.01;
+        self.coherence_gate = coherence_for(t);
+    }
+
+    /// The current coherence on the squelch slider's scale (0..1): text
+    /// comes out where this is at or above the slider. 0 while the symbol
+    /// clock is missing, because then no text comes out either. For a level
+    /// meter beside the slider.
+    pub fn squelch_level(&self) -> f32 {
+        if self.baud_gate && !self.baud_ok {
+            return 0.0;
+        }
+        let per_unit = (COHERENCE_GATE - COHERENCE_NOISE) / SQUELCH_DEFAULT;
+        ((self.coherence - COHERENCE_NOISE) / per_unit).clamp(0.0, 1.0)
+    }
+
     /// The envelope's line at the symbol rate, as a part of the mean envelope.
     /// See [`BaudLine`].
     pub fn baud_line(&self) -> f32 {
@@ -1291,7 +1327,7 @@ impl BpskCore {
     /// Whether decoded text may pass: the gate is off, or the signal is both
     /// coherent and has the symbol clock.
     fn passes(&self) -> bool {
-        !self.gate || (self.coherence >= COHERENCE_GATE && (self.baud_ok || !self.baud_gate))
+        !self.gate || (self.coherence >= self.coherence_gate && (self.baud_ok || !self.baud_gate))
     }
 
     /// Update the symbol-clock flag, once per symbol.
@@ -1606,6 +1642,8 @@ pub struct PskRx {
     decim: usize,
     dcount: usize,
     core: BpskCore,
+    /// The squelch setting, kept so a new core gets it too.
+    squelch: f32,
 }
 
 impl PskRx {
@@ -1643,6 +1681,7 @@ impl PskRx {
             // The core's loop is in samples per symbol at the decimated rate,
             // which is only exactly `SPS` when the decimation landed exactly.
             core: BpskCore::new((rate / decim as f64 / baud) as f32),
+            squelch: SQUELCH_DEFAULT,
         }
     }
 
@@ -1664,6 +1703,7 @@ impl PskRx {
         let half = (2.5 * baud).max(80.0);
         self.lpf = ComplexFir::new(bandpass_taps(129, -half, half, self.rate));
         self.core = BpskCore::new((self.rate / self.decim as f64 / baud) as f32);
+        self.core.set_squelch(self.squelch);
         self.dcount = 0;
     }
 
@@ -1717,6 +1757,17 @@ impl PskRx {
     /// See [`BpskCore::set_baud_gate`].
     pub fn set_baud_gate(&mut self, on: bool) {
         self.core.set_baud_gate(on);
+    }
+
+    /// See [`BpskCore::set_squelch`].
+    pub fn set_squelch(&mut self, threshold: f32) {
+        self.squelch = threshold;
+        self.core.set_squelch(threshold);
+    }
+
+    /// See [`BpskCore::squelch_level`].
+    pub fn squelch_level(&self) -> f32 {
+        self.core.squelch_level()
     }
 
     /// Rough tuning/quality magnitude (average symbol amplitude).
@@ -2217,6 +2268,50 @@ mod tests {
                 tot[0], tot[1], chars[0], chars[1]
             );
         }
+    }
+
+    /// The slider scale: 0 is noise, the default is the old fixed gate,
+    /// and the top needs about 0.87.
+    #[test]
+    fn squelch_scale() {
+        assert!((coherence_for(0.0) - COHERENCE_NOISE).abs() < 1e-6);
+        assert!((coherence_for(SQUELCH_DEFAULT) - COHERENCE_GATE).abs() < 1e-6);
+        let top = coherence_for(1.0);
+        assert!(top > 0.86 && top < 0.88, "top {top}");
+    }
+
+    /// Pure noise: the default gate lets almost nothing through. With the
+    /// slider at 0, the gate is off and the noise comes out as text. A clean
+    /// signal still reads at the top setting, also after a speed change.
+    #[test]
+    fn squelch_down_lets_more_through() {
+        let rate = 8000.0;
+        let mut nz = Noise(7);
+        let noise: Vec<f32> = (0..(rate as usize * 20)).map(|_| 0.1 * nz.gauss()).collect();
+        let read = |sq: f32, a: &[f32]| {
+            let mut rx = PskRx::new(rate, 1000.0);
+            rx.set_squelch(sq);
+            a.chunks(400).map(|c| rx.process(c)).collect::<String>()
+        };
+        let quiet = read(SQUELCH_DEFAULT, &noise).len();
+        let open = read(0.0, &noise).len();
+        assert!(open > 20 && open > 5 * quiet, "off {open}, default {quiet}");
+
+        let psk = psk31_text(rate, 1000.0, 20.0);
+        let mut rx = PskRx::new(rate, 1000.0);
+        rx.set_squelch(1.0);
+        rx.set_baud(31.25);
+        let mut level = 0.0f32;
+        let text: String = psk
+            .chunks(400)
+            .map(|c| {
+                let t = rx.process(c);
+                level = level.max(rx.squelch_level());
+                t
+            })
+            .collect();
+        assert!(text.contains("QUICK"), "top setting read {text:?}");
+        assert!(level > 0.9, "level {level}");
     }
 
     #[test]
