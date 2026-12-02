@@ -2039,6 +2039,9 @@ impl SdroxideApp {
                 RadioEvent::HellColumns { seq, rows, cols } => {
                     self.hell.on_columns(seq, rows, &cols, &self.view.hell, &ctx);
                 }
+                RadioEvent::DigiSquelchLevel(level) => {
+                    self.digi_sq_level = Some((self.state.rx[0].mode, level));
+                }
                 RadioEvent::WefaxLine { image_id, y, gray } => {
                     self.wefax.push_line(image_id, y, &gray);
                 }

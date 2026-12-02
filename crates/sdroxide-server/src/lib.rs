@@ -1234,6 +1234,7 @@ fn handle_event(shared: &Shared, ev: RadioEvent) {
             RadioEvent::HellColumns { seq, rows, cols } => {
                 Some(ServerMsg::HellColumns { seq, rows, cols })
             }
+            RadioEvent::DigiSquelchLevel(l) => Some(ServerMsg::DigiSquelchLevel(l)),
             RadioEvent::VoiceStatus(v) => {
                 latest.voice = Some(v.clone());
                 Some(ServerMsg::VoiceStatus(v))

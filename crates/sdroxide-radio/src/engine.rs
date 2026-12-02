@@ -8047,6 +8047,9 @@ impl Engine {
                 DigiAction::HellColumns { seq, rows, cols } => {
                     let _ = self.event_tx.send(RadioEvent::HellColumns { seq, rows, cols });
                 }
+                DigiAction::SquelchLevel(level) => {
+                    let _ = self.event_tx.send(RadioEvent::DigiSquelchLevel(level));
+                }
                 // CW the radio keys itself. No PTT and no transmit chain: the
                 // rig switches to transmit for the length of the message on its
                 // own, which is why nothing here touches `tx_active`.

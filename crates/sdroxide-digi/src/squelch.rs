@@ -3,11 +3,23 @@
 //! current magnitude rises a tunable factor above that floor. This stops the
 //! modems from "decoding" pure noise when no signal is present.
 
+use std::time::{Duration, Instant};
+
+/// How often the level for the meter beside the slider is sent at most.
+const REPORT_EVERY: Duration = Duration::from_millis(200);
+
 /// Adaptive noise-floor gate. `threshold` is 0..1 (0 = always open).
 #[derive(Default)]
 pub struct Squelch {
     floor: f32,
     seeded: bool,
+    /// How far the signal stands above the floor, on the slider's own scale
+    /// (0..1): the gate opens where this is above the slider. Rises at once
+    /// and falls slowly, like a level meter, so it can be read.
+    shown: f32,
+    /// What was last sent to the meter, and when.
+    reported: Option<Option<f32>>,
+    reported_at: Option<Instant>,
 }
 
 impl Squelch {
@@ -26,6 +38,12 @@ impl Squelch {
             self.floor = mag;
             self.seeded = true;
         }
+        // The gate opens when `mag > floor * (1 + 5 * threshold)`, so this is
+        // the threshold at which the current signal would just pass.
+        let level =
+            if self.floor > 0.0 { ((mag / self.floor - 1.0) / 5.0).clamp(0.0, 1.0) } else { 0.0 };
+        self.shown =
+            if level > self.shown { level } else { self.shown + (level - self.shown) * 0.1 };
         if threshold <= 0.01 {
             // Off: still track the floor so it's warm when the gate is enabled.
             self.floor += (mag - self.floor) * 0.05;
@@ -40,6 +58,27 @@ impl Squelch {
             self.floor += (mag - self.floor) * 0.02; // release up while squelched
         }
         open
+    }
+
+    /// The level for the meter beside the squelch slider, when it is time to
+    /// send it: at most every 200 ms, and only when it changed. `applies` is
+    /// false in modes where the decoder gates itself and the slider does
+    /// nothing; the meter then gets `None` once.
+    pub fn report(&mut self, applies: bool) -> Option<Option<f32>> {
+        let now = Instant::now();
+        let value = applies.then_some(self.shown);
+        let changed = match (self.reported, value) {
+            (Some(Some(a)), Some(b)) => (a - b).abs() > 0.01,
+            (Some(a), b) => a.is_some() != b.is_some(),
+            (None, _) => true,
+        };
+        let due = self.reported_at.is_none_or(|t| now.duration_since(t) >= REPORT_EVERY);
+        if !(changed && due) {
+            return None;
+        }
+        self.reported = Some(value);
+        self.reported_at = Some(now);
+        Some(value)
     }
 }
 
@@ -78,5 +117,26 @@ mod tests {
         for _ in 0..100 {
             assert!(sq.open(0.001, 0.0));
         }
+    }
+
+    /// The meter level is on the slider's scale: a signal that just opens the
+    /// gate at a given slider position reads about that position.
+    #[test]
+    fn the_meter_reads_on_the_slider_scale() {
+        let mut sq = Squelch::new();
+        for _ in 0..200 {
+            sq.open(1.0, 0.3);
+        }
+        // Three times the floor: 1 + 5 * 0.4 = 3, so the level is 0.4. The
+        // slider is below that, so the gate is open and the floor stays put.
+        for _ in 0..50 {
+            sq.open(3.0, 0.3);
+        }
+        assert!((sq.shown - 0.4).abs() < 0.02, "{}", sq.shown);
+        assert_eq!(sq.report(true).map(|l| l.map(|v| (v * 10.0).round())), Some(Some(4.0)));
+        // Not again right away, and `None` where the slider does nothing.
+        assert_eq!(sq.report(true), None);
+        sq.reported_at = None;
+        assert_eq!(sq.report(false), Some(None));
     }
 }

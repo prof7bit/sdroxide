@@ -493,6 +493,9 @@ impl RemoteController {
             ServerMsg::HellColumns { seq, rows, cols } => {
                 self.pending.push_back(RadioEvent::HellColumns { seq, rows, cols })
             }
+            ServerMsg::DigiSquelchLevel(l) => {
+                self.pending.push_back(RadioEvent::DigiSquelchLevel(l))
+            }
             ServerMsg::VoiceStatus(v) => {
                 self.voice_recording = v.recording.is_some();
                 self.pending.push_back(RadioEvent::VoiceStatus(v));

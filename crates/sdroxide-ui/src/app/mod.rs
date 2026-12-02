@@ -758,6 +758,9 @@ pub struct SdroxideApp {
     /// UI-owned editable copy of the operator config, so typing isn't fought
     /// by the round-tripped status echo. Seeded once from the first status.
     digi_cfg_edit: sdroxide_types::DigiConfig,
+    /// The level for the meter beside the squelch slider, with the mode it was
+    /// measured in. A level from another mode is not shown.
+    digi_sq_level: Option<(Mode, Option<f32>)>,
     digi_cfg_seeded: bool,
     /// Whether the CW panel's message-button editor is open (issue #374).
     /// Screen state, not the operator's: the buttons themselves live in
@@ -1922,6 +1925,7 @@ impl SdroxideApp {
             session_qsos: 0,
             show_digi_settings: false,
             digi_cfg_edit: sdroxide_types::DigiConfig::default(),
+            digi_sq_level: None,
             sstv: SstvUi::default(),
             rf_paint: RfPaintUi::default(),
             hell: Default::default(),

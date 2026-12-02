@@ -1850,7 +1850,10 @@ use sdroxide_types::{
 ///
 /// 65234: THOR with all of fldigi's submodes, as upstream's pull request for
 /// it numbers v233. `ThorMode` gains nine variants at its end.
-pub const PROTO_VERSION: u16 = 65_234;
+///
+/// 65235: a level meter beside the digital-mode squelch slider, as upstream's
+/// pull request for it numbers v233. `ServerMsg` gains `DigiSquelchLevel`.
+pub const PROTO_VERSION: u16 = 65_235;
 const VERSION_BYTE: u8 = 0x13;
 
 #[derive(Debug, thiserror::Error)]
@@ -2384,6 +2387,10 @@ pub enum ServerMsg {
     /// kept by the station and replayed to a client that attaches late.
     /// Appended last, for the usual reason.
     FreeDvStations(Vec<sdroxide_types::FreeDvStation>),
+
+    /// `RadioEvent::DigiSquelchLevel`: the level for the meter beside the
+    /// digital-mode squelch slider. Appended last, for the usual reason.
+    DigiSquelchLevel(Option<f32>),
 }
 
 /// One radio in a station's roster, as a client sees it.

@@ -281,6 +281,9 @@ impl DigiEngine for FsqController {
     fn poll(&mut self, _now: SystemTime, dial_hz: f64) -> Vec<DigiAction> {
         self.dial_hz = dial_hz;
         let mut actions = std::mem::take(&mut self.pending);
+        if let Some(level) = self.sq.report(true) {
+            actions.push(DigiAction::SquelchLevel(level));
+        }
         if (self.tx_active || self.img_tx.is_some()) && !self.keyed {
             self.keyed = true;
             self.status_dirty = true;

@@ -658,6 +658,12 @@ impl DigiEngine for TextModemController {
     fn poll(&mut self, _now: SystemTime, dial_hz: f64) -> Vec<DigiAction> {
         self.dial_hz = dial_hz;
         let mut actions = Vec::new();
+        // PSK and RTTY gate themselves (see `on_rx_audio`); the slider does
+        // nothing there.
+        let applies = !matches!(self.mode, Mode::Rtty | Mode::RttyFm | Mode::Psk);
+        if let Some(level) = self.sq.report(applies) {
+            actions.push(DigiAction::SquelchLevel(level));
+        }
         if self.tx_active && !self.keyed {
             self.keyed = true;
             self.status_dirty = true;

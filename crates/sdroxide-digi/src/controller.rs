@@ -151,6 +151,9 @@ pub enum DigiAction {
     /// Not `Decodes`, for the same reason [`DigiAction::WsprSpots`] is not: a
     /// beacon reception is a measurement, not a message addressed to anyone.
     Pi4Spots(Vec<sdroxide_types::Pi4Spot>),
+    /// The level for the meter beside the squelch slider, on the slider's
+    /// scale (0..1). `None` where the slider does nothing in this mode.
+    SquelchLevel(Option<f32>),
 }
 
 struct DecodeJob {

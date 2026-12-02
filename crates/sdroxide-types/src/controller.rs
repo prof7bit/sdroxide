@@ -453,6 +453,10 @@ pub enum RadioEvent {
         clients: usize,
         error: Option<String>,
     },
+    /// The level for the meter beside the digital-mode squelch slider, on the
+    /// slider's scale (0..1). `None` where the slider does nothing in the
+    /// current mode. Appended last, for the usual reason.
+    DigiSquelchLevel(Option<f32>),
 }
 
 /// Snapshot of the frontend's switchable sound devices (native clients).

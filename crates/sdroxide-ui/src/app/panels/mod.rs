@@ -1146,9 +1146,30 @@ impl SdroxideApp {
     ) {
         let mut sq = self.digi_cfg_edit.digi_squelch;
         ui.spacing_mut().slider_width = 84.0;
-        let resp =
-            crate::chrome::slider(ui, egui::Slider::new(&mut sq, 0.0..=1.0).show_value(false))
-                .on_hover_text(tr!("panels-decode-squelch-raise-stop-decoding"));
+        // The signal level on the slider's own scale, from the decoder. `None`
+        // in a mode where the slider does nothing: PSK and RTTY gate
+        // themselves, and some modes have no squelch at all.
+        let mode = self.state.rx[0].mode;
+        let level = self.digi_sq_level.and_then(|(m, l)| (m == mode).then_some(l)).flatten();
+        let applies = level.is_some();
+        let hint = if applies {
+            format!(
+                "{}\n{}",
+                tr!("panels-decode-squelch-raise-stop-decoding"),
+                tr!("panels-squelch-meter-hint")
+            )
+        } else {
+            tr!("panels-squelch-not-used-here")
+        };
+        let resp = ui
+            .add_enabled_ui(applies, |ui| {
+                crate::chrome::slider(ui, egui::Slider::new(&mut sq, 0.0..=1.0).show_value(false))
+            })
+            .inner
+            .on_hover_text(hint);
+        if let Some(level) = level {
+            squelch_meter(ui, resp.rect, level, sq);
+        }
         ui.label(RichText::new("SQL").size(10.0).color(crate::theme::CYAN_DIM()));
         if resp.changed() && self.digi_cfg_seeded {
             self.digi_cfg_edit.digi_squelch = sq;
@@ -1574,4 +1595,22 @@ mod tests {
         // index that is not there.
         assert_eq!(pane_index(Mode::Psk, "QSO"), 0);
     }
+}
+
+/// A thin level bar under the squelch slider, on the slider's scale: the
+/// signal passes where the bar reaches past the handle. Green when it does,
+/// grey when it does not.
+fn squelch_meter(ui: &egui::Ui, slider: egui::Rect, level: f32, threshold: f32) {
+    // The handle's centre runs from one rounded end of the rail to the other.
+    let r = slider.height() / 2.0;
+    let (x0, x1) = (slider.left() + r, slider.right() - r);
+    let y = slider.bottom() + 1.0;
+    let bar = egui::Rect::from_min_max(egui::pos2(x0, y), egui::pos2(x1, y + 3.0));
+    let p = ui.painter();
+    p.rect_filled(bar, 1.0, crate::theme::gray(40));
+    // At the far left the squelch is off and everything passes.
+    let open = threshold <= 0.01 || level > threshold;
+    let colour = if open { crate::theme::GREEN() } else { crate::theme::gray(130) };
+    let x = x0 + (x1 - x0) * level.clamp(0.0, 1.0);
+    p.rect_filled(egui::Rect::from_min_max(bar.min, egui::pos2(x, bar.max.y)), 1.0, colour);
 }

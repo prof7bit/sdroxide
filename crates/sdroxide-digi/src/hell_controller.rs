@@ -195,6 +195,9 @@ impl DigiEngine for HellController {
     fn poll(&mut self, now: SystemTime, dial_hz: f64) -> Vec<DigiAction> {
         self.dial_hz = dial_hz;
         let mut actions = Vec::new();
+        if let Some(level) = self.sq.report(true) {
+            actions.push(DigiAction::SquelchLevel(level));
+        }
 
         // Ship whole columns; a partial one waits for the rest of itself.
         let whole = self.pend.len() / HELL_ROWS;
