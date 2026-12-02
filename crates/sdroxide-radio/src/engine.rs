@@ -2273,24 +2273,6 @@ fn digi_tx_gain(peak: f32) -> f32 {
     if peak > 0.0 && peak <= 1.0 { 1.0 / peak } else { 1.0 }
 }
 
-/// Wall-clock pace one produced TX block to real time so the downstream buffer
-/// (sound card, HPSDR/TCI network ring) stays near-empty instead of filling to
-/// its full 0.5–1 s depth. Every backend's `tx_write` already blocks on
-/// backpressure, but only *once the ring is full* — that is the latency. This
-/// caps the feed AT real time (never slower: `checked_sub` yields no sleep when
-/// we're already behind), so it can only *reduce* buffering, never starve a
-/// consumer that was keeping up. A head-start of `cushion_ms` is fed out before
-/// pacing engages, so the hardware/network consumer downstream has that much
-/// slack against jitter or a consumer clock slightly faster than nominal
-/// 48 kHz — see [`IqSource::tx_pace_cushion_ms`].
-/// How long an RSID spot stays on the panadapter.
-const RSID_SPOT_LIFE: Duration = Duration::from_secs(120);
-
-/// A stable id for an RSID spot: the code plus the frequency to 10 Hz.
-fn rsid_spot_id(id: RsidId, hz: f64) -> u64 {
-    0x5253_4944_0000_0000 ^ ((id.code as u64) << 40) ^ ((hz / 10.0).round() as u64)
-}
-
 /// Fill `out` with transmit audio: first what is left of the RSID burst, then
 /// the modem's own audio. Returns true when the modem has finished.
 fn fill_after_rsid(
@@ -2315,6 +2297,16 @@ fn fill_after_rsid(
     }
 }
 
+/// Wall-clock pace one produced TX block to real time so the downstream buffer
+/// (sound card, HPSDR/TCI network ring) stays near-empty instead of filling to
+/// its full 0.5–1 s depth. Every backend's `tx_write` already blocks on
+/// backpressure, but only *once the ring is full* — that is the latency. This
+/// caps the feed AT real time (never slower: `checked_sub` yields no sleep when
+/// we're already behind), so it can only *reduce* buffering, never starve a
+/// consumer that was keeping up. A head-start of `cushion_ms` is fed out before
+/// pacing engages, so the hardware/network consumer downstream has that much
+/// slack against jitter or a consumer clock slightly faster than nominal
+/// 48 kHz — see [`IqSource::tx_pace_cushion_ms`].
 fn pace_tx_block(tx_pace: &mut Option<(Instant, u64)>, cushion_ms: f64) {
     let cushion = (cushion_ms.max(0.0) / 1000.0 * TX_MONITOR_RATE) as u64;
     let (start, fed) = tx_pace.get_or_insert_with(|| (Instant::now(), 0));
@@ -3182,7 +3174,8 @@ struct Engine {
     digi_tx_scratch: Vec<f32>,
     digi_tx_done: bool,
     /// The RSID decoder on the main receiver's audio, and the audio rate it
-    /// was made for. `None` while RSID is off.
+    /// was made for. Only for a radio that only delivers audio; otherwise RSID
+    /// runs in the skimmer worker. `None` while it is not needed.
     rsid_rx: Option<(RsidRx, f64)>,
     /// RSID bursts found in the last minutes, shown as skimmer spots.
     rsid_spots: Vec<(Instant, SkimmerSpot)>,
@@ -12421,7 +12414,9 @@ impl Engine {
         if self.audio_mode {
             self.state.skimmer = self.state.skimmer.wideband_off();
         }
-        match (self.state.skimmer.any_enabled(), self.skimmer.is_some()) {
+        // RSID stays on there, but listens to the audio; see `poll_rsid`.
+        let want = !self.audio_mode && self.state.skimmer.any_enabled();
+        match (want, self.skimmer.is_some()) {
             (true, false) => {
                 let (ddc, center) = self.build_skim_window();
                 let rate = ddc.out_rate();
@@ -12566,10 +12561,12 @@ impl Engine {
         }
     }
 
-    /// Start or stop the RSID decoder, and keep it on the current audio rate
-    /// and sideband. Runs every tick; it is cheap when nothing changes.
+    /// Start or stop the RSID decoder on the audio, and keep it on the current
+    /// audio rate and sideband. Only for a radio that only delivers audio:
+    /// otherwise RSID runs in the skimmer worker, on the wideband IQ. Runs
+    /// every tick; it is cheap when nothing changes.
     fn poll_rsid(&mut self) {
-        let want = self.state.skimmer.rsid;
+        let want = self.state.skimmer.rsid && self.audio_mode;
         let rate = self.rsid_audio_rate();
         let changed = match (want, self.rsid_rx.as_ref()) {
             (true, Some((_, r))) if (*r - rate).abs() < 0.5 => false,
@@ -12596,13 +12593,15 @@ impl Engine {
         // skimmer box within seconds.
         let before = self.rsid_spots.len();
         let now = Instant::now();
-        self.rsid_spots.retain(|(t, _)| want && now.duration_since(*t) < RSID_SPOT_LIFE);
+        self.rsid_spots.retain(|(t, _)| {
+            want && now.duration_since(*t) < sdroxide_skimmer::rsid::RSID_SPOT_LIFE
+        });
         if self.rsid_spots.len() != before {
             self.send_skimmer_spots();
         }
     }
 
-    /// Turn bursts the RSID decoder found into skimmer spots.
+    /// Turn bursts the RSID decoder found in the audio into skimmer spots.
     fn on_rsid_found(&mut self, found: Vec<RsidEvent>) {
         if found.is_empty() {
             return;
@@ -12611,26 +12610,11 @@ impl Engine {
         let lsb = matches!(self.state.rx[0].mode, Mode::Lsb | Mode::Digl);
         let now = Instant::now();
         for ev in found {
-            // ESCAPE and EOT name no mode to switch to.
-            if ev.id.code == sdroxide_dsp::rsid::RSID_EOT {
-                continue;
-            }
             let hz = if lsb { dial - ev.freq_hz } else { dial + ev.freq_hz };
-            info!(mode = ev.id.name, hz, "RSID found");
-            // A new burst of the same mode close by replaces the old spot.
-            self.rsid_spots
-                .retain(|(_, s)| !(s.text == ev.id.name && (s.freq_hz - hz).abs() < 50.0));
-            let spot = SkimmerSpot {
-                id: rsid_spot_id(ev.id, hz),
-                kind: sdroxide_types::SkimmerKind::Rsid,
-                freq_hz: hz,
-                callsign: None,
-                text: ev.id.name.to_string(),
-                snr_db: 0,
-                wpm: 0,
-                active: true,
-            };
-            self.rsid_spots.push((now, spot));
+            if let Some(spot) = sdroxide_skimmer::rsid::rsid_spot(&ev, hz) {
+                info!(mode = ev.id.name, hz, "RSID found");
+                sdroxide_skimmer::rsid::add_rsid_spot(&mut self.rsid_spots, spot, now);
+            }
         }
         self.send_skimmer_spots();
     }

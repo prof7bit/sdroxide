@@ -6362,8 +6362,8 @@ impl SdroxideApp {
                     );
                 }
 
-                // RSID listens to the main receiver's audio, not to the wideband
-                // IQ, so it works on every radio.
+                // RSID works on every radio: without wideband IQ it listens to
+                // the main receiver's audio.
                 ui.add_space(2.0);
                 if crate::chrome::chip(ui, cfg.rsid, SkimmerKind::Rsid.label())
                     .on_hover_text(tr!("topbar-run-rsid"))
