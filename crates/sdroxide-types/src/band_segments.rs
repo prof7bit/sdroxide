@@ -455,26 +455,19 @@ pub fn sstv_dials_in(region: Region) -> Vec<f64> {
 pub const RIFP_CALLING: &[f64] =
     &[29_600_000.0, 51_250_000.0, 144_700_000.0, crate::RIFP_CALLING_HZ];
 
-/// True where the *automatic* / beacon digital modes live and the PSK/RTTY
-/// skimmers must not run — their DSP would only produce garbage from these
-/// signals. Covers FT8, FT4 and JS8 (dial → +3 kHz), plus the WSPR window and
-/// the QRSS/MEPT beacons just below it (~1000–1700 Hz above the WSPR dial).
+/// True where the *automatic* / beacon digital modes live. Covers FT8, FT4,
+/// FT2 and JS8 (dial → +3 kHz), plus the WSPR window and the QRSS/MEPT
+/// beacons just below it (~1000–1700 Hz above the WSPR dial).
+///
+/// The PSK and RTTY skimmers do not skip these windows. They check the
+/// modulation of each signal instead.
 ///
 /// Region-independent, because these dial lists are: the WSJT modes ship one
 /// frequency table for the whole world.
 pub fn is_auto_digi(hz: f64) -> bool {
-    is_ft2(hz) || is_auto_digi_but_ft2(hz)
-}
-
-/// True in an FT2 window (dial → +3 kHz).
-fn is_ft2(hz: f64) -> bool {
-    FT2_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
-}
-
-/// [`is_auto_digi`] without FT2. The RTTY skimmer uses this.
-fn is_auto_digi_but_ft2(hz: f64) -> bool {
     FT8_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
         || FT4_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
+        || FT2_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
         || JS8_DIALS.iter().any(|&f| (f - 100.0..=f + 3100.0).contains(&hz))
         || WSPR_DIALS.iter().any(|&f| {
             // Dial reference, plus the QRSS + WSPR beacon window above it.
@@ -1005,30 +998,33 @@ pub fn digi_channels_in_region(
         .collect()
 }
 
-/// True in a PSK31 calling sub-band (and clear of the automatic modes).
+/// True in a PSK31 calling sub-band.
+///
+/// The windows of the automatic modes (see [`is_auto_digi`]) are not cut
+/// out. The PSK skimmer checks the carrier coherence and the symbol clock.
+/// So an FT8 or WSPR signal does not give it text.
 pub fn is_psk_segment(hz: f64) -> bool {
     is_psk_segment_in(hz, crate::region())
 }
 
 /// The same for `region`.
 pub fn is_psk_segment_in(hz: f64, region: Region) -> bool {
-    !is_auto_digi(hz) && psk_ranges_in(region).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz))
+    psk_ranges_in(region).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz))
 }
 
-/// True in an RTTY sub-band (and clear of the automatic modes).
+/// True in an RTTY sub-band.
 ///
-/// The FT2 windows are not cut out here. On most bands they lie inside the
-/// RTTY sub-band, and on 20 m they cover 14.084 to 14.087 MHz. RTTY contests
-/// are busy there. The RTTY skimmer checks the start and stop bits of each
-/// character, so an FT2 signal does not give it text.
+/// The windows of the automatic modes (see [`is_auto_digi`]) are not cut
+/// out. Some lie inside the RTTY sub-bands, and RTTY stations work there
+/// too. The RTTY skimmer checks the start and stop bits of each character.
+/// So an FT8, FT2 or JS8 signal does not give it text.
 pub fn is_rtty_segment(hz: f64) -> bool {
     is_rtty_segment_in(hz, crate::region())
 }
 
 /// The same for `region`.
 pub fn is_rtty_segment_in(hz: f64, region: Region) -> bool {
-    !is_auto_digi_but_ft2(hz)
-        && rtty_ranges_in(region).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz))
+    rtty_ranges_in(region).iter().any(|&(lo, hi)| (lo..=hi).contains(&hz))
 }
 
 #[cfg(test)]
@@ -1213,16 +1209,15 @@ mod tests {
             assert!(!is_psk_segment_in(14_074_000.0, r)); // FT8
             assert!(!is_psk_segment_in(14_090_000.0, r)); // RTTY area, not PSK
             assert!(!is_psk_segment_in(14_200_000.0, r)); // phone
-            // 20m RTTY area, clear of FT4 (14.080) and WSPR/QRSS (around 14.097).
+            // 20m RTTY area, above FT4 (14.080).
             assert!(is_rtty_segment_in(14_090_000.0, r), "{r:?}");
-            assert!(!is_rtty_segment_in(14_081_000.0, r)); // FT4
-            assert!(!is_rtty_segment_in(14_095_600.0, r)); // WSPR dial
-            assert!(!is_rtty_segment_in(14_097_000.0, r)); // WSPR window (dial + 1400)
-            assert!(!is_rtty_segment_in(14_096_800.0, r)); // QRSS window (dial + 1200)
+            assert!(!is_rtty_segment_in(14_081_000.0, r)); // FT4, below the area
             assert!(!is_rtty_segment_in(14_072_000.0, r)); // PSK area, not RTTY
-            // The FT2 window (14.084) stays open for RTTY, but not for PSK.
-            assert!(is_rtty_segment_in(14_086_400.0, r), "{r:?}");
-            assert!(is_auto_digi(14_086_400.0));
+            // The windows of the automatic modes are not cut out any more.
+            for hz in [14_086_400.0, 14_095_600.0, 14_096_800.0, 14_097_000.0] {
+                assert!(is_auto_digi(hz), "{hz}");
+                assert!(is_rtty_segment_in(hz, r), "{hz} {r:?}");
+            }
         }
     }
 
