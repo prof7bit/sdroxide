@@ -10,9 +10,11 @@
 > - **Transmit:** narrow TX filter (switchable), speech level meter, fix for cut-off ends of overs
 > - **RADE receive:** a narrower filter for each version; click the middle of a signal to tune to it
 > - **Panadapter:** a sharper zoomed waterfall; more spot labels side by side
-> - **Operating:** in RTTY a click moves the cursor, CW skimmer boxes show the speed, and the digital-mode panel opens two thirds of the way
+> - **Operating:** in RTTY a click moves the cursor, CW skimmer boxes show the speed, and the digital-mode panel opens two thirds of the way, and DIGL sits left of DIGU
 > - **CAT:** a Mode control choice "CAT, SSB via DATA (DIG-U/L)" for radios like the Xiegu G90 that take computer audio only in their data modes
-> - **RSID** (fldigi's mode ID): bursts in the receiver audio show up as boxes on the waterfall, a click switches to the mode; **TXID** sends one before each transmission
+> - **RSID** (fldigi's mode ID): bursts anywhere on the waterfall show up as boxes there, a click switches to the mode; **TXID** sends one before each transmission
+> - **PSK and RTTY skimmers:** no more garbage boxes from carriers and noise (PSK needs a symbol clock, RTTY good start and stop bits); short RTTY contest exchanges show from the first character; boxes fade out after the signal ends; no frequency windows cut out any more, also in the FT2/FT8/JS8 areas
+> - **PSK and RTTY panels:** the SQL slider sets how sure the decoder must be, all the way left lets everything through; a bar beside it shows how sure the decoder is; the mouse wheel moves the slider
 > - **THOR** works with fldigi now, in all fifteen submodes (also offered as upstream pull request #1020)
 > - **Not compatible** with official remote clients and servers: use this build on both ends
 >
