@@ -613,6 +613,17 @@ impl RttyRx {
         self.emit_lock = emit_lock_for(threshold);
     }
 
+    /// The current framing lock on the squelch slider's scale (0..1): text
+    /// comes out where this is at or above the slider. For a level meter
+    /// beside the slider.
+    pub fn squelch_level(&self) -> f32 {
+        if self.lock >= LOCK_MAX {
+            1.0
+        } else {
+            self.lock as f32 * SQUELCH_DEFAULT / LOCK_EMIT as f32
+        }
+    }
+
     pub fn magnitude(&self) -> f32 {
         self.mag
     }
@@ -889,6 +900,12 @@ mod tests {
         assert_eq!(emit_lock_for(0.0), 0);
         assert_eq!(emit_lock_for(1.0), LOCK_MAX);
         assert_eq!(emit_lock_for(0.05), 1);
+        // The meter's level for a lock opens the gate at that slider setting.
+        let mut rx = RttyRx::new(8000.0, 1000.0, 45.45, 170.0);
+        for lock in 0..=LOCK_MAX {
+            rx.lock = lock;
+            assert!(emit_lock_for(rx.squelch_level()) <= lock, "lock {lock}");
+        }
     }
 
     /// With the squelch all the way down, the receiver gives out what it

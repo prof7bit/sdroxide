@@ -663,10 +663,14 @@ impl DigiEngine for TextModemController {
     fn poll(&mut self, _now: SystemTime, dial_hz: f64) -> Vec<DigiAction> {
         self.dial_hz = dial_hz;
         let mut actions = Vec::new();
-        // PSK and RTTY gate themselves (see `on_rx_audio`); the slider does
-        // nothing there.
-        let applies = !matches!(self.mode, Mode::Rtty | Mode::RttyFm | Mode::Psk);
-        if let Some(level) = self.sq.report(applies) {
+        // PSK gates itself (see `on_rx_audio`); the slider does nothing there.
+        // In RTTY the slider sets the decoder's own gate, so the meter shows
+        // the decoder's framing lock on the slider's scale.
+        let report = match &self.rx {
+            RxModem::Rtty(r) => self.sq.report_value(Some(r.squelch_level())),
+            _ => self.sq.report(self.mode != Mode::Psk),
+        };
+        if let Some(level) = report {
             actions.push(DigiAction::SquelchLevel(level));
         }
         if self.tx_active && !self.keyed {

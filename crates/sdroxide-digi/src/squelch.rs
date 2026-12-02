@@ -65,8 +65,13 @@ impl Squelch {
     /// false in modes where the decoder gates itself and the slider does
     /// nothing; the meter then gets `None` once.
     pub fn report(&mut self, applies: bool) -> Option<Option<f32>> {
+        self.report_value(applies.then_some(self.shown))
+    }
+
+    /// Like [`Squelch::report`], for a mode whose decoder measures its own
+    /// level on the slider's scale (RTTY's framing lock).
+    pub fn report_value(&mut self, value: Option<f32>) -> Option<Option<f32>> {
         let now = Instant::now();
-        let value = applies.then_some(self.shown);
         let changed = match (self.reported, value) {
             (Some(Some(a)), Some(b)) => (a - b).abs() > 0.01,
             (Some(a), b) => a.is_some() != b.is_some(),
