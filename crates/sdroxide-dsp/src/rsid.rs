@@ -619,7 +619,15 @@ pub struct RsidIqRx {
     search: Search,
     bin_low: usize,
     bin_high: usize,
+    /// Bursts found in the last few hops: the code, bin, strength, hops ago,
+    /// and whether it was already reported or dropped. See
+    /// [`RsidIqRx::step`] for why.
+    recent: Vec<(RsidId, usize, f64, usize, bool)>,
 }
+
+/// Hops a found burst waits before it is reported, and is remembered: its
+/// mirror image may be found a hop or two before or after it.
+const MIRROR_HOPS: usize = 4;
 
 impl RsidIqRx {
     /// A receiver for IQ at `rate` samples per second. It searches the whole
@@ -643,6 +651,7 @@ impl RsidIqRx {
             search: Search::new(n),
             bin_low: 3,
             bin_high: n - 32,
+            recent: Vec::new(),
         };
         rx.reset();
         rx
@@ -669,6 +678,7 @@ impl RsidIqRx {
     pub fn reset(&mut self) {
         self.input.clear();
         self.search.reset();
+        self.recent.clear();
     }
 
     /// Feed IQ. Returns the bursts found in it.
@@ -696,10 +706,45 @@ impl RsidIqRx {
         }
         let range = (3, self.n - 32);
         let band = (self.bin_low, self.bin_high);
-        for (id, bin) in self.search.step(&self.ampl, range, band) {
-            let bin = bin as f64 + NSYMBOLS as f64 - 0.5 - half as f64;
-            events.push(RsidEvent { id, freq_hz: bin * self.rate / self.n as f64 });
+        let found = self.search.step(&self.ampl, range, band);
+
+        // A receiver with imperfect IQ balance shows a weak mirror image of
+        // every signal, on the other side of the center. The mirror of a burst
+        // has its tones in the opposite order, and that is often another valid
+        // code. So of two bursts that are mirror images of each other, only
+        // the stronger one is real. The mirror can be found a hop before or
+        // after the burst, so a burst waits a few hops before it is reported.
+        let ampl = &self.ampl;
+        let strength = |b: usize| ampl[b..b + NTIMES + 2].iter().cloned().fold(0.0, f64::max);
+        for (id, b) in found {
+            self.recent.push((id, b, strength(b), 0, false));
         }
+        // A burst from `b` to `b + NTIMES` has its mirror from `2 * half - b -
+        // NTIMES` up. A part of the mirror, a few bins off, can also read as a
+        // code, so all of the mirror's width counts.
+        let mirror = |b: usize| (2 * half).saturating_sub(b + NTIMES);
+        let weaker: Vec<bool> = self
+            .recent
+            .iter()
+            .map(|&(_, b, p, _, _)| {
+                self.recent
+                    .iter()
+                    .any(|&(_, ob, op, _, _)| ob.abs_diff(mirror(b)) <= NTIMES && op > p)
+            })
+            .collect();
+        // Decided once, after the wait: reported, or dropped as a mirror.
+        for (r, weaker) in self.recent.iter_mut().zip(weaker) {
+            let (id, b, _, age, decided) = r;
+            if !*decided && *age >= MIRROR_HOPS {
+                *decided = true;
+                if !weaker {
+                    let bin = *b as f64 + NSYMBOLS as f64 - 0.5 - half as f64;
+                    events.push(RsidEvent { id: *id, freq_hz: bin * self.rate / self.n as f64 });
+                }
+            }
+            *age += 1;
+        }
+        self.recent.retain(|r| r.3 <= 2 * MIRROR_HOPS);
     }
 }
 
@@ -1319,6 +1364,26 @@ mod tests {
     }
 
     #[test]
+    fn iq_ignores_the_mirror_image() {
+        // The mirror image of a burst has its tones in the opposite order. For
+        // many codes that order is another valid code. Only the real burst
+        // may be reported.
+        let rate = 48_000.0;
+        for name in ["MFSK16", "THOR_16", "DOMINOEX_11", "OLIVIA_8_500", "BPSK63"] {
+            let id = RsidId::by_name(name).unwrap();
+            assert!(!id.extended, "{name} needs a second burst");
+            // The burst plus a mirror image 20 dB weaker, as from a receiver
+            // with poor IQ balance.
+            let iq: Vec<_> =
+                iq_burst(rate, 1600.0, id, 0.3).iter().map(|&c| c + 0.1 * c.conj()).collect();
+            let ev = run_iq(&mut RsidIqRx::new(rate), &iq);
+            assert_eq!(ev.len(), 1, "{name}: {ev:?}");
+            assert_eq!(ev[0].id, id);
+            assert!(ev[0].freq_hz > 0.0);
+        }
+    }
+
+    #[test]
     fn iq_band_limits_the_search() {
         let rate = 48_000.0;
         let id = RsidId::by_name("MFSK16").unwrap();
@@ -1401,10 +1466,19 @@ mod fldigi_recordings {
             let (rate, audio) = read_wav(p);
             let mut rx = RsidRx::new(rate);
             let ev: Vec<_> = audio.chunks(1000).flat_map(|c| rx.process(c)).collect();
-            println!(
-                "RESULT {} {:?}",
-                p.file_name().unwrap().to_string_lossy(),
+            // The same audio as IQ: real audio has its spectrum on both sides.
+            // Only the upper side is a valid burst.
+            let iq: Vec<_> = audio.iter().map(|&s| Complex::new(s, 0.0)).collect();
+            let mut iq_rx = RsidIqRx::new(rate);
+            let iq_ev: Vec<_> = iq.chunks(4096).flat_map(|c| iq_rx.process(c)).collect();
+            let show = |ev: &[RsidEvent]| {
                 ev.iter().map(|e| format!("{}@{:.1}", e.id.name, e.freq_hz)).collect::<Vec<_>>()
+            };
+            println!(
+                "RESULT {} audio {:?} iq {:?}",
+                p.file_name().unwrap().to_string_lossy(),
+                show(&ev),
+                show(&iq_ev)
             );
         }
     }
