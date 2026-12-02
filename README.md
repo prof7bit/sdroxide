@@ -12,6 +12,8 @@
 > - **Panadapter:** a sharper zoomed waterfall; more spot labels side by side
 > - **Operating:** in RTTY a click moves the cursor, CW skimmer boxes show the speed, and the digital-mode panel opens two thirds of the way
 > - **CAT:** a Mode control choice "CAT, SSB via DATA (DIG-U/L)" for radios like the Xiegu G90 that take computer audio only in their data modes
+> - **RSID** (fldigi's mode ID): bursts in the receiver audio show up as boxes on the waterfall, a click switches to the mode; **TXID** sends one before each transmission
+> - **THOR** works with fldigi now, in all fifteen submodes (also offered as upstream pull request #1020)
 > - **Not compatible** with official remote clients and servers: use this build on both ends
 >
 > Download: [Releases](https://github.com/prof7bit/sdroxide/releases) for Linux (x86_64 and ARM64, glibc 2.35 or newer), Windows and macOS. Only Linux x86_64 is tested; all other builds are **untested**.
