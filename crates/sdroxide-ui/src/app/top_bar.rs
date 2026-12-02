@@ -9655,8 +9655,10 @@ const MODE_TABS: &[(ModeTab, ModeGroups)] = &[
         &[(
             None,
             &[
-                Mode::Digu,
+                // Lower sideband left, upper right, as on the waterfall and as
+                // LSB and USB on the Voice tab.
                 Mode::Digl,
+                Mode::Digu,
                 Mode::Packet,
                 Mode::PacketHf,
                 Mode::Aprs,
