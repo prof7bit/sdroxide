@@ -1465,10 +1465,6 @@ mod tests {
         analytic(&real)
     }
 
-    /// A short contest exchange is spotted, with its text from the first
-    /// character. The track only starts after the signal has run for a
-    /// while, so this needs the history ([`RttyHistory`]). And nothing is
-    /// made up from the noise after the signal ends.
     /// An RTTY signal in the FT2 window on 20 m (14.084 to 14.087 MHz) is
     /// spotted. This window is busy in RTTY contests.
     #[test]
@@ -1490,6 +1486,10 @@ mod tests {
         assert!(text.contains("DL1ABC"), "read {text:?}");
     }
 
+    /// A short contest exchange is spotted, with its text from the first
+    /// character. The track only starts after the signal has run for a
+    /// while, so this needs the history ([`RttyHistory`]). And nothing is
+    /// made up from the noise after the signal ends.
     #[test]
     fn a_short_rtty_exchange_is_spotted_in_full() {
         let rate = 192_000.0;
